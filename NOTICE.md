@@ -115,3 +115,13 @@ publishing notices or hashes does not remedy missing required source.
   `tools/make_neo3d_models.py`, no third-party model assets) and
   `docs/neo-3d.md`. The home layout is now one choice (grid/classic/3D/Neo 3D)
   migrated from the old toggles; the existing layouts and the VM are unchanged.
+- **2026-12-22**: Neo 3D per-device model assignment and firmware
+  recognition, model library entry in Settings, and seven bundled phone
+  models supplied by the project owner from Sketchfab: Samsung Galaxy S3
+  (Res1n, CC-BY-4.0), Galaxy S4 (bhk, CC-BY-4.0), LG Nexus 5X (dub,
+  CC-BY-4.0), Huawei Nexus 6P (MD.Jobair Hossain, CC-BY-4.0), Google Pixel
+  (Giuseppe Proietto, CC-BY-4.0), Xiaomi Mi 8 Lite (PapaPvP, CC-BY-4.0) and
+  Samsung Galaxy S22 Ultra (DatSketch, CC-BY-NC-4.0, non-commercial).
+  Per-model author/licence/source URLs are in the `credit` fields of
+  `app/src/main/models3d/models.json`. These model files are not covered by
+  the project's GPL-3.0 licence; they keep their own CC licences.

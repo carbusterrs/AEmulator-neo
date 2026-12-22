@@ -133,12 +133,13 @@ object GlbParser {
             val world = multiply(parent, nodeMatrix(node))
             node["mesh"].asInt()?.let { meshIdx ->
                 val mesh = meshes.getOrNull(meshIdx) ?: return@let
-                for (prim in mesh["primitives"].asArr()) addPrimitive(prim.asObj(), world)
+                val nodeName = node["name"].asStr() ?: ""
+                for (prim in mesh["primitives"].asArr()) addPrimitive(prim.asObj(), world, nodeName)
             }
             for (child in node["children"].asArr()) child.asInt()?.let { visit(it, world, depth + 1) }
         }
 
-        private fun addPrimitive(prim: Map<String, Any?>, world: FloatArray) {
+        private fun addPrimitive(prim: Map<String, Any?>, world: FloatArray, nodeName: String = "") {
             val mode = prim["mode"].asInt() ?: 4
             if (mode != 4) return // only triangles; lines/points are not a phone
             val attrs = prim["attributes"].asObj()
@@ -216,10 +217,23 @@ object GlbParser {
                     alphaBlend = alphaMode == "BLEND",
                     alphaCutoff = if (alphaMode == "MASK") (mat["alphaCutoff"].asNum()?.toFloat() ?: 0.5f) else 0f,
                     unlit = mat["extensions"].asObj().containsKey("KHR_materials_unlit"),
-                    isScreen = name.equals("screen", ignoreCase = true),
+                    isScreen = isScreenName(name) || isScreenName(nodeName),
                     materialName = name,
                 )
             )
+        }
+
+        /**
+         * The display surface: our own models name the material "screen", but
+         * models from elsewhere say display/lcd/active area (e.g. a Nexus 6P
+         * "huawei_nexus6_display", an S22 Ultra "Display_ActiveArea"). Glass
+         * over the display is not the display, so it is excluded.
+         */
+        private fun isScreenName(raw: String): Boolean {
+            val n = raw.lowercase().replace(Regex("[^a-z0-9]+"), "")
+            if (n.isEmpty() || "glass" in n) return false
+            return n == "screen" || n.endsWith("screen") || n.endsWith("display") ||
+                "activearea" in n || n.endsWith("lcd")
         }
 
         private fun imageBytes(image: Map<String, Any?>): ByteArray? {

@@ -25,6 +25,18 @@ data class Neo3dModelInfo(
     val file: String,
     /** Preview image: asset path / file name, or null when the model has none. */
     val preview: String?,
+    /**
+     * Recognition patterns (whole-word phrases, e.g. "galaxy s3", "gt i9300",
+     * "bullhead"): a firmware whose identity contains one gets this model by
+     * default. See Neo3dRecognition for the matching rules.
+     */
+    val recognize: List<String> = emptyList(),
+    /** Phrases that veto recognition ("galaxy s3 neo" is not a Galaxy S3). */
+    val exclude: List<String> = emptyList(),
+    /** Whole ro.product.model values that identify this phone ("Pixel XL"). */
+    val exactModels: List<String> = emptyList(),
+    /** Author / licence / source of the model file, when known. */
+    val credit: String = "",
 )
 
 object Neo3dLibrary {
@@ -48,6 +60,10 @@ object Neo3dLibrary {
                 builtin = true,
                 file = "$ASSET_DIR/$file",
                 preview = o["preview"].asStr()?.let { "$ASSET_DIR/$it" },
+                recognize = o["recognize"].asStrList(),
+                exclude = o["exclude"].asStrList(),
+                exactModels = o["exactModels"].asStrList(),
+                credit = o["credit"].asStr() ?: "",
             )
         }
     }.getOrDefault(emptyList())
@@ -69,6 +85,10 @@ object Neo3dLibrary {
                         builtin = false,
                         file = file,
                         preview = o["preview"].asStr()?.takeIf { File(dir, it).isFile },
+                        recognize = o["recognize"].asStrList(),
+                        exclude = o["exclude"].asStrList(),
+                        exactModels = o["exactModels"].asStrList(),
+                        credit = o["credit"].asStr() ?: "",
                     )
                 }.getOrNull()
             } ?: emptyList()

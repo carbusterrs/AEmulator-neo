@@ -184,3 +184,5 @@ internal fun Any?.asInt(): Int? = asNum()?.toInt()
 internal fun Any?.asBool(): Boolean? = this as? Boolean
 internal fun Any?.asFloats(): FloatArray =
     asArr().map { (it as? Number)?.toFloat() ?: 0f }.toFloatArray()
+internal fun Any?.asStrList(): List<String> =
+    asArr().mapNotNull { (it as? String)?.takeIf { s -> s.isNotBlank() } }

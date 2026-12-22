@@ -410,6 +410,18 @@
     <string name="neo3d_empty_hint">Add a firmware and it will stand here as a real 3D phone. You can already pick or import the phone model below.</string>
     <string name="neo3d_loading_model">Loading model…</string>
     <string name="neo3d_model_error">Could not load this model: %1$s</string>
+    <string name="neo3d_model_for">Model for %1$s</string>
+    <string name="neo3d_auto">Automatic</string>
+    <string name="neo3d_auto_default">default model</string>
+    <string name="neo3d_source_manual">Chosen by you: %1$s</string>
+    <string name="neo3d_source_recognized">Recognised from the firmware: %1$s</string>
+    <string name="neo3d_source_default">Default model: %1$s</string>
+    <string name="neo3d_library_hint">Each device keeps its own model. A model recognised from the firmware is used automatically; pick one under the carousel to override it for that device only.</string>
+    <string name="neo3d_assigned_to">Assigned to: %1$s</string>
+    <string name="neo3d_recognised_for">Recognised for: %1$s</string>
+    <string name="neo3d_recognises">Recognises: %1$s</string>
+    <string name="as_neo3d_models">Neo 3D model library</string>
+    <string name="as_neo3d_models_sub">Built-in and imported phone models (.glb), assigned per device</string>
 
     <string name="th_title">VM screen theme</string>
     <string name="th_sub">Navigation bar keys, colours and the frame around the guest screen, styled after an Android era or your own design.</string>

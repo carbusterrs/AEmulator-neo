@@ -37,6 +37,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
@@ -45,6 +46,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -89,7 +91,12 @@ import app.aemu.AppPrefs
 import app.aemu.R
 import app.aemu.core.GuestImage
 import app.aemu.neo3d.GlbModel
+import app.aemu.core.ImageStore
+import app.aemu.neo3d.Neo3dAssignmentSource
+import app.aemu.neo3d.Neo3dAssignments
+import app.aemu.neo3d.Neo3dDeviceIdentity
 import app.aemu.neo3d.Neo3dLibrary
+import app.aemu.neo3d.Neo3dResolvedModel
 import app.aemu.neo3d.Neo3dModelCache
 import app.aemu.neo3d.Neo3dModelInfo
 import app.aemu.neo3d.Neo3dRenderer
@@ -100,11 +107,17 @@ import kotlin.math.abs
 
 /**
  * Neo 3D: the same carousel as the 3D library (swipe, tilt, tap to flip, details
- * and actions below), but the phone is a real 3D model from the model library —
- * built-in .glb phones or ones the user imported. The model's "screen" material
- * shows the firmware's last screen, or a styled screen before the first boot.
+ * and actions below), but every device stands there as its own real 3D phone
+ * model. Which model a device gets is resolved per device: a hand-picked
+ * assignment wins, otherwise the model recognised from the firmware identity
+ * (brand/model/name), otherwise the library default. Assignments persist in
+ * AppPrefs, so each device keeps its model and its own last-screen preview
+ * across restarts, and changing one device never touches the others.
  * The existing 3D layout is untouched and stays a separate choice.
  */
+internal fun neo3dIdentity(img: GuestImage): Neo3dDeviceIdentity =
+    Neo3dDeviceIdentity(img.id, img.name, img.brand, img.model, img.sourceName)
+
 @Composable
 internal fun LibraryNeo3D(
     images: List<GuestImage>,
@@ -119,9 +132,19 @@ internal fun LibraryNeo3D(
     val scope = rememberCoroutineScope()
     var reload by remember { mutableIntStateOf(0) }
     val models = remember(reload) { Neo3dLibrary.all(ctx) }
-    var selectedId by remember { mutableStateOf(AppPrefs.neo3dModel(ctx)) }
-    val selected = models.firstOrNull { it.id == selectedId } ?: models.firstOrNull()
+    var defaultId by remember { mutableStateOf(AppPrefs.neo3dModel(ctx)) }
+    var assignments by remember { mutableStateOf(AppPrefs.neo3dAssignments(ctx)) }
+    var currentId by remember { mutableStateOf<String?>(null) }
     var deleteModel by remember { mutableStateOf<Neo3dModelInfo?>(null) }
+
+    val resolved = remember(models, assignments, defaultId, images) {
+        images.associate { img ->
+            img.id to Neo3dAssignments.resolve(models, assignments, neo3dIdentity(img), defaultId)
+        }
+    }
+    val current = images.firstOrNull { it.id == currentId } ?: images.firstOrNull()
+    val currentResolved = current?.let { resolved[it.id] }
+    val defaultModel = models.firstOrNull { it.id == defaultId } ?: models.firstOrNull()
 
     val importFailed = stringResource(R.string.neo3d_import_failed)
     val imported = stringResource(R.string.neo3d_imported)
@@ -130,8 +153,15 @@ internal fun LibraryNeo3D(
         scope.launch {
             runCatching { withContext(Dispatchers.IO) { Neo3dLibrary.import(ctx, uri) } }
                 .onSuccess { info ->
-                    selectedId = info.id
-                    AppPrefs.setNeo3dModel(ctx, info.id)
+                    // an imported model goes to the device on stage (or becomes
+                    // the library default when there is no device yet)
+                    if (current != null) {
+                        AppPrefs.setNeo3dAssignment(ctx, current.id, info.id)
+                        assignments = AppPrefs.neo3dAssignments(ctx)
+                    } else {
+                        defaultId = info.id
+                        AppPrefs.setNeo3dModel(ctx, info.id)
+                    }
                     reload++
                     Toast.makeText(ctx, imported, Toast.LENGTH_SHORT).show()
                 }
@@ -141,20 +171,27 @@ internal fun LibraryNeo3D(
         }
     }
 
-    // Parse the chosen .glb off the main thread; a broken model shows an error
-    // (and the picker stays usable) instead of pretending to render.
-    val modelState by produceState<Result<GlbModel>?>(null, selected?.id, reload) {
-        value = null
-        val info = selected ?: return@produceState
-        value = withContext(Dispatchers.IO) { runCatching { Neo3dModelCache.get(ctx, info) } }
+    // Parse every model the carousel needs off the main thread (cached per id);
+    // a broken model shows an error on its page instead of pretending to render.
+    val neededIds = (resolved.values.mapNotNull { it.model?.id } + listOfNotNull(defaultModel?.id))
+        .distinct()
+    val parsed by produceState<Map<String, Result<GlbModel>>>(emptyMap(), neededIds, reload) {
+        value = withContext(Dispatchers.IO) {
+            neededIds.mapNotNull { id ->
+                models.firstOrNull { it.id == id }
+                    ?.let { info -> id to runCatching { Neo3dModelCache.get(ctx, info) } }
+            }.toMap()
+        }
     }
-    val model = modelState?.getOrNull()
-    val modelError = modelState?.exceptionOrNull()?.message
 
     Column(Modifier.fillMaxWidth()) {
         if (images.isEmpty()) {
-            NeoStage(model, modelError, screen = null, rotationY = -18f, rotationX = 4f,
-                scale = 1f, alpha = 1f, glow = MaterialTheme.colorScheme.primary, onTap = null)
+            NeoStage(
+                defaultModel?.let { parsed[it.id]?.getOrNull() },
+                defaultModel?.let { parsed[it.id]?.exceptionOrNull()?.message },
+                screen = null, rotationY = -18f, rotationX = 4f,
+                scale = 1f, alpha = 1f, glow = MaterialTheme.colorScheme.primary, onTap = null,
+            )
             Text(
                 stringResource(R.string.neo3d_empty_hint),
                 style = MaterialTheme.typography.bodyMedium,
@@ -162,15 +199,31 @@ internal fun LibraryNeo3D(
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             )
         } else {
-            NeoCarousel(images, activeVmId, baseNameOf, model, modelError,
-                onStart, onSettings, onRename, onDelete)
+            NeoCarousel(
+                images, activeVmId, baseNameOf, resolved, parsed,
+                onCurrent = { currentId = it },
+                onStart, onSettings, onRename, onDelete,
+            )
         }
         ModelPicker(
             models = models,
-            selected = selected,
+            device = current,
+            resolved = currentResolved,
+            defaultModel = defaultModel,
+            onSelectAuto = {
+                if (current != null) {
+                    AppPrefs.setNeo3dAssignment(ctx, current.id, null)
+                    assignments = AppPrefs.neo3dAssignments(ctx)
+                }
+            },
             onSelect = { info ->
-                selectedId = info.id
-                AppPrefs.setNeo3dModel(ctx, info.id)
+                if (current != null) {
+                    AppPrefs.setNeo3dAssignment(ctx, current.id, info.id)
+                    assignments = AppPrefs.neo3dAssignments(ctx)
+                } else {
+                    defaultId = info.id
+                    AppPrefs.setNeo3dModel(ctx, info.id)
+                }
             },
             onImport = { pickModel.launch(arrayOf("*/*")) },
             onDelete = { deleteModel = it },
@@ -187,8 +240,11 @@ internal fun LibraryNeo3D(
                 Button(onClick = {
                     scope.launch {
                         withContext(Dispatchers.IO) { Neo3dLibrary.delete(ctx, info) }
-                        if (selectedId == info.id) {
-                            selectedId = ""
+                        // no dangling assignments to a model that is gone
+                        AppPrefs.clearNeo3dAssignmentsFor(ctx, info.id)
+                        assignments = AppPrefs.neo3dAssignments(ctx)
+                        if (defaultId == info.id) {
+                            defaultId = ""
                             AppPrefs.setNeo3dModel(ctx, "")
                         }
                         reload++
@@ -208,8 +264,9 @@ private fun NeoCarousel(
     images: List<GuestImage>,
     activeVmId: String?,
     baseNameOf: (GuestImage) -> String?,
-    model: GlbModel?,
-    modelError: String?,
+    resolved: Map<String, Neo3dResolvedModel>,
+    parsed: Map<String, Result<GlbModel>>,
+    onCurrent: (String) -> Unit,
     onStart: (GuestImage, Boolean) -> Unit,
     onSettings: (GuestImage) -> Unit,
     onRename: (GuestImage) -> Unit,
@@ -237,6 +294,10 @@ private fun NeoCarousel(
     }
     LaunchedEffect(pager.settledPage) {
         if (motion) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        images.getOrNull(pager.settledPage)?.let { onCurrent(it.id) }
+    }
+    LaunchedEffect(images.firstOrNull()?.id) {
+        images.firstOrNull()?.let { onCurrent(it.id) }
     }
 
     val current = images.getOrNull(pager.currentPage) ?: images.first()
@@ -292,10 +353,11 @@ private fun NeoCarousel(
                     val screen = remember(img.id, thumb) {
                         thumb?.asAndroidBitmap() ?: styledScreenBitmap(img)
                     }
+                    val pageModel = resolved[img.id]?.model
                     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
                         NeoStage(
-                            model = model,
-                            modelError = modelError,
+                            model = pageModel?.let { parsed[it.id]?.getOrNull() },
+                            modelError = pageModel?.let { parsed[it.id]?.exceptionOrNull()?.message },
                             screen = screen,
                             rotationY = offset * 38f + tilt.y * front + flip,
                             rotationX = tilt.x * front,
@@ -412,26 +474,54 @@ private fun NeoStage(
     }
 }
 
-/** The model library: built-in and imported models, import, delete for user models. */
+/**
+ * Model choice for the device on stage: "Automatic" (recognised from the
+ * firmware, else the library default) plus every library model. Picking a
+ * model assigns it to this device only; with no device yet it sets the
+ * library default instead.
+ */
 @Composable
 private fun ModelPicker(
     models: List<Neo3dModelInfo>,
-    selected: Neo3dModelInfo?,
+    device: GuestImage?,
+    resolved: Neo3dResolvedModel?,
+    defaultModel: Neo3dModelInfo?,
+    onSelectAuto: () -> Unit,
     onSelect: (Neo3dModelInfo) -> Unit,
     onImport: () -> Unit,
     onDelete: (Neo3dModelInfo) -> Unit,
 ) {
     val ctx = LocalContext.current
+    val shown = if (device != null) resolved?.model else defaultModel
+    val autoSelected = device == null || resolved?.source != Neo3dAssignmentSource.MANUAL
     Column(Modifier.fillMaxWidth().padding(top = 14.dp)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                stringResource(R.string.neo3d_model_library),
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.weight(1f),
-            )
-            if (selected != null && !selected.builtin) {
-                IconButton(onClick = { onDelete(selected) }) {
-                    Icon(Icons.Rounded.Delete, stringResource(R.string.neo3d_delete_model, selected.name))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    if (device != null) stringResource(R.string.neo3d_model_for, device.name)
+                    else stringResource(R.string.neo3d_model_library),
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+                if (device != null && resolved != null) {
+                    Text(
+                        when (resolved.source) {
+                            Neo3dAssignmentSource.MANUAL ->
+                                stringResource(R.string.neo3d_source_manual, shown?.name ?: "")
+                            Neo3dAssignmentSource.RECOGNIZED ->
+                                stringResource(R.string.neo3d_source_recognized, shown?.name ?: "")
+                            Neo3dAssignmentSource.DEFAULT ->
+                                stringResource(R.string.neo3d_source_default, shown?.name ?: "")
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            if (shown != null && !shown.builtin) {
+                IconButton(onClick = { onDelete(shown) }) {
+                    Icon(Icons.Rounded.Delete, stringResource(R.string.neo3d_delete_model, shown.name))
                 }
             }
         }
@@ -439,25 +529,31 @@ private fun ModelPicker(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp),
         ) {
+            if (device != null) {
+                item {
+                    ModelCard(
+                        title = stringResource(R.string.neo3d_auto),
+                        subtitle = resolved?.recognized?.name
+                            ?: stringResource(R.string.neo3d_auto_default),
+                        selected = autoSelected,
+                        onClick = onSelectAuto,
+                    ) {
+                        Box(Modifier.height(72.dp), contentAlignment = Alignment.Center) {
+                            Icon(Icons.Rounded.AutoAwesome, null, modifier = Modifier.size(36.dp))
+                        }
+                    }
+                }
+            }
             items(models, key = { it.id }) { info ->
-                val isSelected = info.id == selected?.id
                 val preview = remember(info.id) { Neo3dLibrary.previewBitmap(ctx, info) }
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.width(84.dp)
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(
-                            if (isSelected) MaterialTheme.colorScheme.primaryContainer
-                            else MaterialTheme.colorScheme.surfaceContainer
-                        )
-                        .border(
-                            if (isSelected) 2.dp else 1.dp,
-                            if (isSelected) MaterialTheme.colorScheme.primary
-                            else MaterialTheme.colorScheme.outlineVariant,
-                            RoundedCornerShape(16.dp),
-                        )
-                        .clickable { onSelect(info) }
-                        .padding(vertical = 8.dp, horizontal = 4.dp),
+                ModelCard(
+                    title = info.name,
+                    subtitle = info.manufacturer.ifBlank {
+                        stringResource(if (info.builtin) R.string.neo3d_builtin else R.string.neo3d_imported_model)
+                    },
+                    selected = !autoSelected && info.id == shown?.id ||
+                        device == null && info.id == shown?.id,
+                    onClick = { onSelect(info) },
                 ) {
                     if (preview != null) {
                         Image(
@@ -472,48 +568,217 @@ private fun ModelPicker(
                             modifier = Modifier.height(72.dp).size(44.dp),
                         )
                     }
-                    Text(
-                        info.name,
-                        style = MaterialTheme.typography.labelMedium,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        info.manufacturer.ifBlank {
-                            stringResource(if (info.builtin) R.string.neo3d_builtin else R.string.neo3d_imported_model)
-                        },
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    )
                 }
             }
             item {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.width(84.dp)
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(MaterialTheme.colorScheme.surfaceContainer)
-                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(16.dp))
-                        .clickable { onImport() }
-                        .padding(vertical = 8.dp, horizontal = 4.dp),
+                ModelCard(
+                    title = stringResource(R.string.neo3d_import_model),
+                    subtitle = ".glb",
+                    selected = false,
+                    onClick = onImport,
                 ) {
                     Box(Modifier.height(72.dp), contentAlignment = Alignment.Center) {
                         Icon(Icons.Rounded.Add, null, modifier = Modifier.size(36.dp))
                     }
-                    Text(
-                        stringResource(R.string.neo3d_import_model),
-                        style = MaterialTheme.typography.labelMedium,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        ".glb",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
                 }
             }
         }
         Spacer(Modifier.height(4.dp))
+    }
+}
+
+@Composable
+private fun ModelCard(
+    title: String,
+    subtitle: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier.width(84.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(
+                if (selected) MaterialTheme.colorScheme.primaryContainer
+                else MaterialTheme.colorScheme.surfaceContainer
+            )
+            .border(
+                if (selected) 2.dp else 1.dp,
+                if (selected) MaterialTheme.colorScheme.primary
+                else MaterialTheme.colorScheme.outlineVariant,
+                RoundedCornerShape(16.dp),
+            )
+            .clickable { onClick() }
+            .padding(vertical = 8.dp, horizontal = 4.dp),
+    ) {
+        content()
+        Text(
+            title,
+            style = MaterialTheme.typography.labelMedium,
+            maxLines = 1, overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            subtitle,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1, overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+/**
+ * The model library as its own screen, opened from Settings -> Appearance
+ * next to the layout choice: every built-in and imported model, import,
+ * delete for imported ones, and which devices each model is assigned to or
+ * recognised for.
+ */
+@Composable
+internal fun Neo3dModelLibraryDialog(onDismiss: () -> Unit) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var reload by remember { mutableIntStateOf(0) }
+    val models = remember(reload) { Neo3dLibrary.all(ctx) }
+    var assignments by remember { mutableStateOf(AppPrefs.neo3dAssignments(ctx)) }
+    val defaultId = remember(reload) { AppPrefs.neo3dModel(ctx) }
+    var deleteModel by remember { mutableStateOf<Neo3dModelInfo?>(null) }
+    val devices by produceState<List<GuestImage>>(emptyList(), reload) {
+        value = withContext(Dispatchers.IO) { ImageStore.list(ctx) }
+    }
+
+    val importFailed = stringResource(R.string.neo3d_import_failed)
+    val imported = stringResource(R.string.neo3d_imported)
+    val pickModel = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            runCatching { withContext(Dispatchers.IO) { Neo3dLibrary.import(ctx, uri) } }
+                .onSuccess {
+                    reload++
+                    Toast.makeText(ctx, imported, Toast.LENGTH_SHORT).show()
+                }
+                .onFailure { e ->
+                    Toast.makeText(ctx, importFailed + " " + (e.message ?: ""), Toast.LENGTH_LONG).show()
+                }
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.neo3d_model_library)) },
+        text = {
+            Column {
+                Text(
+                    stringResource(R.string.neo3d_library_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                LazyColumn(Modifier.height(420.dp).padding(top = 8.dp)) {
+                    items(models, key = { it.id }) { info ->
+                        val assignedTo = devices.filter { assignments[it.id] == info.id }
+                        val recognisedFor = devices.filter { img ->
+                            assignments[img.id] == null &&
+                                Neo3dAssignments.resolve(models, assignments, neo3dIdentity(img), defaultId)
+                                    .recognized?.id == info.id
+                        }
+                        val preview = remember(info.id) { Neo3dLibrary.previewBitmap(ctx, info) }
+                        Row(
+                            Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            if (preview != null) {
+                                Image(
+                                    preview.asImageBitmap(), null,
+                                    contentScale = ContentScale.Fit,
+                                    modifier = Modifier.size(44.dp),
+                                )
+                            } else {
+                                Icon(
+                                    Icons.Rounded.PhoneAndroid, null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(44.dp),
+                                )
+                            }
+                            Spacer(Modifier.width(10.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    listOf(info.manufacturer, info.name).filter { it.isNotBlank() }
+                                        .joinToString(" "),
+                                    style = MaterialTheme.typography.titleSmall,
+                                )
+                                Text(
+                                    when {
+                                        assignedTo.isNotEmpty() -> stringResource(
+                                            R.string.neo3d_assigned_to,
+                                            assignedTo.joinToString { it.name },
+                                        )
+                                        recognisedFor.isNotEmpty() -> stringResource(
+                                            R.string.neo3d_recognised_for,
+                                            recognisedFor.joinToString { it.name },
+                                        )
+                                        info.recognize.isNotEmpty() -> stringResource(
+                                            R.string.neo3d_recognises,
+                                            info.recognize.joinToString(),
+                                        )
+                                        info.builtin -> stringResource(R.string.neo3d_builtin)
+                                        else -> stringResource(R.string.neo3d_imported_model)
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                if (info.credit.isNotBlank()) {
+                                    Text(
+                                        info.credit,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 2, overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                            if (!info.builtin) {
+                                IconButton(onClick = { deleteModel = info }) {
+                                    Icon(
+                                        Icons.Rounded.Delete,
+                                        stringResource(R.string.neo3d_delete_model, info.name),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(onClick = { pickModel.launch(arrayOf("*/*")) }) {
+                Text(stringResource(R.string.neo3d_import_model))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+        },
+    )
+
+    deleteModel?.let { info ->
+        AlertDialog(
+            onDismissRequest = { deleteModel = null },
+            icon = { Icon(Icons.Rounded.Delete, null) },
+            title = { Text(stringResource(R.string.neo3d_delete_model, info.name)) },
+            text = { Text(stringResource(R.string.neo3d_delete_model_text)) },
+            confirmButton = {
+                Button(onClick = {
+                    scope.launch {
+                        withContext(Dispatchers.IO) { Neo3dLibrary.delete(ctx, info) }
+                        AppPrefs.clearNeo3dAssignmentsFor(ctx, info.id)
+                        assignments = AppPrefs.neo3dAssignments(ctx)
+                        if (AppPrefs.neo3dModel(ctx) == info.id) AppPrefs.setNeo3dModel(ctx, "")
+                        reload++
+                    }
+                    deleteModel = null
+                }) { Text(stringResource(R.string.delete)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { deleteModel = null }) { Text(stringResource(R.string.cancel)) }
+            },
+        )
     }
 }
 

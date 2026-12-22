@@ -169,6 +169,30 @@ object AppPrefs {
     fun neo3dModel(ctx: Context): String = sp(ctx).getString("neo3d_model", "") ?: ""
     fun setNeo3dModel(ctx: Context, id: String) = sp(ctx).edit().putString("neo3d_model", id).apply()
 
+    /**
+     * Neo 3D: per-device model assignments, deviceId -> modelId, as JSON.
+     * Only hand-picked assignments are stored; a device without one uses the
+     * recognised model for its firmware, then the library default above.
+     */
+    fun neo3dAssignments(ctx: Context): Map<String, String> =
+        app.aemu.neo3d.Neo3dAssignments.decode(sp(ctx).getString("neo3d_assignments", "") ?: "")
+
+    fun setNeo3dAssignment(ctx: Context, deviceId: String, modelId: String?) {
+        val next = neo3dAssignments(ctx).toMutableMap()
+        if (modelId.isNullOrBlank()) next.remove(deviceId) else next[deviceId] = modelId
+        sp(ctx).edit()
+            .putString("neo3d_assignments", app.aemu.neo3d.Neo3dAssignments.encode(next))
+            .apply()
+    }
+
+    /** Forgets every assignment to a model that left the library. */
+    fun clearNeo3dAssignmentsFor(ctx: Context, modelId: String) {
+        val next = app.aemu.neo3d.Neo3dAssignments.withoutModel(neo3dAssignments(ctx), modelId)
+        sp(ctx).edit()
+            .putString("neo3d_assignments", app.aemu.neo3d.Neo3dAssignments.encode(next))
+            .apply()
+    }
+
     fun lastUpdateCheck(ctx: Context): Long = sp(ctx).getLong("last_update_check", 0L)
     fun setLastUpdateCheck(ctx: Context, v: Long) = sp(ctx).edit().putLong("last_update_check", v).apply()
 

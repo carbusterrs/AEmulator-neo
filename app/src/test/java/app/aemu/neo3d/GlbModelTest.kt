@@ -122,11 +122,16 @@ class GlbModelTest {
                 else java.util.Base64.getMimeDecoder().decode(File(dir, "$file.b64").readText())
             val model = GlbParser.parse(bytes)
             assertTrue("$file has triangles", model.triangleCount > 100)
-            assertTrue("$file has a screen material", model.primitives.any { it.isScreen })
-            assertTrue(
-                "$file screen has a texture",
-                model.primitives.first { it.isScreen }.textureBytes != null,
-            )
+            // our procedural models name the display "screen" with a texture;
+            // third-party models may call it display/active area or have no
+            // separate display surface at all (the screen then stays as modelled)
+            if (file.startsWith("neo-")) {
+                assertTrue("$file has a screen material", model.primitives.any { it.isScreen })
+                assertTrue(
+                    "$file screen has a texture",
+                    model.primitives.first { it.isScreen }.textureBytes != null,
+                )
+            }
             var maxDim = 0f
             for (axis in 0..2) {
                 val values = model.primitives.flatMap { p ->

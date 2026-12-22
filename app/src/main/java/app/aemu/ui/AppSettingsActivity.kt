@@ -39,6 +39,7 @@ import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material.icons.rounded.List
 import androidx.compose.material3.AlertDialog
@@ -131,6 +132,7 @@ private fun AppSettings(onBack: () -> Unit, onRestyle: () -> Unit) {
     var autoUpdates by remember { mutableStateOf(AppPrefs.autoCheckUpdates(ctx)) }
     // Neo 3D, 2026-12-22: one home-layout choice (grid / classic / 3D / Neo 3D)
     var homeLayout by remember { mutableStateOf(AppPrefs.homeLayout(ctx)) }
+    var neo3dLibrary by remember { mutableStateOf(false) }
     var updateState by remember { mutableStateOf<UpdateState>(UpdateState.Idle) }
     var downloadJob by remember { mutableStateOf<Job?>(null) }
 
@@ -189,6 +191,8 @@ private fun AppSettings(onBack: () -> Unit, onRestyle: () -> Unit) {
     fun open(url: String) = runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
     val langTag = AppPrefs.language(ctx)
     val langName = AppPrefs.LANGUAGES.firstOrNull { it.first == langTag }?.second?.ifEmpty { null } ?: stringResource(R.string.as_lang_system)
+
+    if (neo3dLibrary) Neo3dModelLibraryDialog(onDismiss = { neo3dLibrary = false })
 
     Scaffold(
         modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
@@ -260,6 +264,12 @@ private fun AppSettings(onBack: () -> Unit, onRestyle: () -> Unit) {
                                 },
                         )
                     }
+                    // Neo 3D model library: its own visible entry next to the layout choice
+                    Row_(
+                        Icons.Rounded.PhoneAndroid,
+                        stringResource(R.string.as_neo3d_models),
+                        stringResource(R.string.as_neo3d_models_sub),
+                    ) { neo3dLibrary = true }
                     if (app.aemu.core.HostDisplayPolicy.rotateWindow(ctx.resources.configuration.smallestScreenWidthDp)) {
                         Toggle(stringResource(R.string.as_tablet_navbar_rotation), stringResource(R.string.as_tablet_navbar_rotation_sub), hostUi.tabletNavbarRotation) {
                             hostUi = hostUi.copy(tabletNavbarRotation = it); AppPrefs.setHostUiOptions(ctx, hostUi)

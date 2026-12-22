@@ -20,6 +20,122 @@
       "manufacturer": "AEmulator Neo",
       "file": "neo-wide.glb",
       "preview": "neo-wide.png"
+    },
+    {
+      "id": "galaxy-s3",
+      "name": "Galaxy S3",
+      "manufacturer": "Samsung",
+      "file": "galaxy-s3.glb",
+      "recognize": [
+        "galaxy s3",
+        "gt i9300",
+        "i9300",
+        "sch i535",
+        "sgh i747",
+        "sph l710"
+      ],
+      "exclude": [
+        "galaxy s3 neo",
+        "galaxy s3 mini",
+        "i9301",
+        "i8190"
+      ],
+      "credit": "Res1n, CC-BY-4.0, https://sketchfab.com/3d-models/samsung-galaxy-s3-a8fa060c6a5b4a6582fe1295d17dd43c"
+    },
+    {
+      "id": "galaxy-s4",
+      "name": "Galaxy S4",
+      "manufacturer": "Samsung",
+      "file": "galaxy-s4.glb",
+      "recognize": [
+        "galaxy s4",
+        "gt i9505",
+        "i9505",
+        "jflte",
+        "gt i9500",
+        "i9500",
+        "sch i545",
+        "sgh i337",
+        "jfltexx",
+        "jflteatt",
+        "jfltevzw",
+        "jfltespr"
+      ],
+      "exclude": [
+        "galaxy s4 mini",
+        "galaxy s4 active",
+        "galaxy s4 zoom",
+        "i9190",
+        "i9295"
+      ],
+      "credit": "bhk, CC-BY-4.0, https://sketchfab.com/3d-models/samsung-galaxy-s4-2c66457dbce140439cdd361fef80c684"
+    },
+    {
+      "id": "nexus-5x",
+      "name": "Nexus 5X",
+      "manufacturer": "LG",
+      "file": "nexus-5x.glb",
+      "recognize": [
+        "nexus 5x",
+        "bullhead"
+      ],
+      "credit": "dub, CC-BY-4.0, https://sketchfab.com/3d-models/lg-nexus-5x-black-bc0d31ac7cc94e2180853b9dc84201ca"
+    },
+    {
+      "id": "nexus-6p",
+      "name": "Nexus 6P",
+      "manufacturer": "Huawei",
+      "file": "nexus-6p.glb",
+      "recognize": [
+        "nexus 6p",
+        "angler"
+      ],
+      "credit": "MD.Jobair Hossain, CC-BY-4.0, https://sketchfab.com/3d-models/huawei-nexus-6p-1d0022d9ad844ad59958dc5c04dc5f06"
+    },
+    {
+      "id": "google-pixel",
+      "name": "Pixel",
+      "manufacturer": "Google",
+      "file": "google-pixel.glb",
+      "recognize": [
+        "sailfish",
+        "marlin"
+      ],
+      "exactModels": [
+        "Pixel",
+        "Pixel XL"
+      ],
+      "credit": "Giuseppe Proietto, CC-BY-4.0, https://sketchfab.com/3d-models/google-pixel-d98b3db0a51b4e5fbd14ee02de0c568e"
+    },
+    {
+      "id": "mi-8-lite",
+      "name": "Mi 8 Lite",
+      "manufacturer": "Xiaomi",
+      "file": "mi-8-lite.glb",
+      "recognize": [
+        "mi 8 lite",
+        "platina"
+      ],
+      "credit": "PapaPvP, CC-BY-4.0, https://sketchfab.com/3d-models/xiaomi-mi-8-lite-ce44757412ba4cc18433c142855fd043"
+    },
+    {
+      "id": "galaxy-s22-ultra",
+      "name": "Galaxy S22 Ultra",
+      "manufacturer": "Samsung",
+      "file": "galaxy-s22-ultra.glb",
+      "recognize": [
+        "galaxy s22 ultra",
+        "sm s908",
+        "s908",
+        "b0q",
+        "sm s908b",
+        "sm s908e",
+        "sm s908n",
+        "sm s908u",
+        "sm s9080",
+        "s908b"
+      ],
+      "credit": "DatSketch, CC-BY-NC-4.0, https://sketchfab.com/3d-models/samsung-galaxy-s22-ultra-a95eec5181a24bcd8a8452df50b29f3a"
     }
   ]
 }

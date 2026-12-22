@@ -59,3 +59,36 @@ the app renders them with a small OpenGL ES 2.0 renderer
 - `AppPrefs.homeLayout` — the single layout choice (grid/classic/3D/Neo 3D),
   migrated from the old `new_home`/`library_3d` toggles and kept in sync with
   them; `AppPrefs.neo3dModel` remembers the chosen model.
+
+## Per-device models and recognition
+
+Every device keeps its own model. Resolution order for a device:
+
+1. **Manual assignment** — picked under the carousel while that device is on
+   stage; stored per device (`AppPrefs` `neo3d_assignments`, deviceId ->
+   modelId) and kept across restarts. Changing one device never changes
+   another. Choosing **Automatic** clears the assignment.
+2. **Recognised model** — `models.json` entries may carry `recognize`
+   (whole-word phrases matched against the firmware identity stored at
+   import: brand, model, display name and source file name), `exclude`
+   (veto phrases, e.g. "galaxy s3 neo") and `exactModels` (whole
+   `ro.product.model` values, e.g. "Pixel XL" — a first-generation Pixel
+   must not claim later Pixels). The most specific match wins; matching is
+   conservative so neighbours (S3 Neo, S4 Mini, Nexus 5 vs 5X, Mi 8 vs
+   Mi 8 Lite, Pixel 8, Galaxy S22 vs S22 Ultra) are not claimed.
+3. **Library default** — the model picked with no device on stage, else the
+   first built-in.
+
+Deleting an imported model also drops assignments to it, so devices fall
+back to recognition/default instead of a missing model. The model library is
+also a visible entry of its own in Settings → Appearance (next to the layout
+choice), listing every model with the devices it is assigned to or recognised
+for, plus import/delete.
+
+Bundled third-party models (Galaxy S3/S4/S22 Ultra, Nexus 5X/6P, Pixel,
+Mi 8 Lite) come from Sketchfab under CC-BY-4.0, except the Galaxy S22 Ultra
+(CC-BY-NC-4.0 — non-commercial); author, licence and source for each are in
+its `credit` field in `models.json` and in NOTICE.md. Their display surface
+is recognised by material/node name (`screen`, `*display`, `*activearea`,
+`*lcd`, excluding glass) where the model has one; models without a separate
+display surface keep their modelled screen.
