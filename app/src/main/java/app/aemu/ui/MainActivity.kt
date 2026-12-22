@@ -198,13 +198,15 @@ fun Library(model: LibraryModel) {
     var addMenu by remember { mutableStateOf(false) }
     var library by remember { mutableStateOf(false) }
     var containerFrom by remember { mutableStateOf<GuestImage?>(null) }
-    // 3D library is an opt-in app setting; re-read it when returning from Settings
-    var view3d by remember { mutableStateOf(AppPrefs.library3d(ctx)) }
-    // new grid home (default) or the classic list; also re-read on return from Settings
-    var newHome by remember { mutableStateOf(AppPrefs.newHome(ctx)) }
+    // Home layout (grid / classic list / 3D library / Neo 3D) is an app setting;
+    // re-read it when returning from Settings. Neo 3D, 2026-12-22.
+    var homeLayout by remember { mutableStateOf(AppPrefs.homeLayout(ctx)) }
+    val newHome = homeLayout == AppPrefs.LAYOUT_GRID
+    val view3d = homeLayout == AppPrefs.LAYOUT_3D
+    val viewNeo3d = homeLayout == AppPrefs.LAYOUT_NEO3D
     DisposableEffect(lifecycleOwner) {
         val obs = androidx.lifecycle.LifecycleEventObserver { _, e ->
-            if (e == Lifecycle.Event.ON_RESUME) { view3d = AppPrefs.library3d(ctx); newHome = AppPrefs.newHome(ctx) }
+            if (e == Lifecycle.Event.ON_RESUME) { homeLayout = AppPrefs.homeLayout(ctx) }
         }
         lifecycleOwner.lifecycle.addObserver(obs)
         onDispose { lifecycleOwner.lifecycle.removeObserver(obs) }
@@ -306,8 +308,8 @@ fun Library(model: LibraryModel) {
             }
         } else {
             Box(Modifier.fillMaxSize().padding(pad)) {
-                if (images.isEmpty() && !imp.active) EmptyState(onHelp = { help = true })
-                if (view3d && images.isNotEmpty()) Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                if (images.isEmpty() && !imp.active && !viewNeo3d) EmptyState(onHelp = { help = true })
+                if ((view3d && images.isNotEmpty()) || viewNeo3d) Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
                     .padding(start = 16.dp, end = 16.dp, bottom = 120.dp)) {
                     StorageAccessCard()
                     if (!imp.active) FirmwareFolderCard(onImport = { f -> model.import(android.net.Uri.fromFile(f)) })
@@ -319,7 +321,15 @@ fun Library(model: LibraryModel) {
                     // imported firmwares first, then the containers made from them; remembered so the carousel is not
                     // handed a new list on every progress tick of a running import
                     val ordered = remember(images) { images.filter { it.baseId.isEmpty() } + images.filter { it.baseId.isNotEmpty() } }
-                    Library3D(
+                    if (viewNeo3d) LibraryNeo3D(
+                        ordered,
+                        activeVmId,
+                        baseNameOf = { img -> images.firstOrNull { it.id == img.baseId }?.name },
+                        onStart = { img, lowPower -> VmActivity.start(ctx, img.id, lowPower = lowPower) },
+                        onSettings = { settingsFor = it },
+                        onRename = { renameFor = it },
+                        onDelete = { deleteFor = it },
+                    ) else Library3D(
                         ordered,
                         activeVmId,
                         baseNameOf = { img -> images.firstOrNull { it.id == img.baseId }?.name },

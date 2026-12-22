@@ -1,0 +1,25 @@
+{
+  "models": [
+    {
+      "id": "neo-classic",
+      "name": "Neo Classic",
+      "manufacturer": "AEmulator Neo",
+      "file": "neo-classic.glb",
+      "preview": "neo-classic.png"
+    },
+    {
+      "id": "neo-retro",
+      "name": "Neo Retro",
+      "manufacturer": "AEmulator Neo",
+      "file": "neo-retro.glb",
+      "preview": "neo-retro.png"
+    },
+    {
+      "id": "neo-wide",
+      "name": "Neo Wide",
+      "manufacturer": "AEmulator Neo",
+      "file": "neo-wide.glb",
+      "preview": "neo-wide.png"
+    }
+  ]
+}

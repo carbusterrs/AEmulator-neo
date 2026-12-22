@@ -134,6 +134,41 @@ object AppPrefs {
     fun newHome(ctx: Context): Boolean = sp(ctx).getBoolean("new_home", true)
     fun setNewHome(ctx: Context, v: Boolean) = sp(ctx).edit().putBoolean("new_home", v).apply()
 
+    // Neo 3D, 2026-12-22: one home-layout choice instead of the two toggles above.
+    // The old booleans are kept in sync so nothing else has to change, and an
+    // existing install migrates from them (grid wins, then 3D, then the list —
+    // exactly what the old code showed).
+    const val LAYOUT_GRID = 0
+    const val LAYOUT_CLASSIC = 1
+    const val LAYOUT_3D = 2
+    const val LAYOUT_NEO3D = 3
+
+    fun layoutFromLegacy(newHome: Boolean, library3d: Boolean): Int = when {
+        newHome -> LAYOUT_GRID
+        library3d -> LAYOUT_3D
+        else -> LAYOUT_CLASSIC
+    }
+
+    fun homeLayout(ctx: Context): Int {
+        val p = sp(ctx)
+        if (p.contains("home_layout")) return p.getInt("home_layout", LAYOUT_GRID)
+            .coerceIn(LAYOUT_GRID, LAYOUT_NEO3D)
+        return layoutFromLegacy(newHome(ctx), library3d(ctx))
+    }
+
+    fun setHomeLayout(ctx: Context, layout: Int) {
+        val v = layout.coerceIn(LAYOUT_GRID, LAYOUT_NEO3D)
+        sp(ctx).edit()
+            .putInt("home_layout", v)
+            .putBoolean("new_home", v == LAYOUT_GRID)
+            .putBoolean("library_3d", v == LAYOUT_3D)
+            .apply()
+    }
+
+    /** Neo 3D: id of the phone model chosen in the model library ("" = first built-in). */
+    fun neo3dModel(ctx: Context): String = sp(ctx).getString("neo3d_model", "") ?: ""
+    fun setNeo3dModel(ctx: Context, id: String) = sp(ctx).edit().putString("neo3d_model", id).apply()
+
     fun lastUpdateCheck(ctx: Context): Long = sp(ctx).getLong("last_update_check", 0L)
     fun setLastUpdateCheck(ctx: Context, v: Long) = sp(ctx).edit().putLong("last_update_check", v).apply()
 

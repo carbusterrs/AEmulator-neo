@@ -15,3 +15,7 @@ keystore/
 keystore.properties
 *.jks
 *.keystore
+
+# Neo 3D built-in models: committed as .b64 text, decoded by Gradle (see docs/neo-3d.md)
+app/src/main/models3d/*.glb
+app/src/main/models3d/*.png
