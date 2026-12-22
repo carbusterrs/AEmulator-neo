@@ -92,3 +92,7 @@ its `credit` field in `models.json` and in NOTICE.md. Their display surface
 is recognised by material/node name (`screen`, `*display`, `*activearea`,
 `*lcd`, excluding glass) where the model has one; models without a separate
 display surface keep their modelled screen.
+Larger bundled models are committed as gzip+base64 (`*.glb.gz.b64`) and
+decoded by the same Gradle task. The Nexus 5X model's textures were
+downscaled/re-encoded (5.0 MB -> 0.75 MB) so it could be published through
+the same text-only path; geometry and alpha are preserved.

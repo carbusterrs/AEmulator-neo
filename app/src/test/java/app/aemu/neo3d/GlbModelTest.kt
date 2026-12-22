@@ -118,8 +118,14 @@ class GlbModelTest {
             val file = entry.asObj()["file"].asStr()!!
             // committed form is base64 text; a local .glb from the generator also works
             val plain = File(dir, file)
-            val bytes = if (plain.isFile) plain.readBytes()
-                else java.util.Base64.getMimeDecoder().decode(File(dir, "$file.b64").readText())
+            val gz = File(dir, "$file.gz.b64")
+            val bytes = when {
+                plain.isFile -> plain.readBytes()
+                gz.isFile -> java.util.zip.GZIPInputStream(
+                    java.util.Base64.getMimeDecoder().decode(gz.readText()).inputStream()
+                ).use { it.readBytes() }
+                else -> java.util.Base64.getMimeDecoder().decode(File(dir, "$file.b64").readText())
+            }
             val model = GlbParser.parse(bytes)
             assertTrue("$file has triangles", model.triangleCount > 100)
             // our procedural models name the display "screen" with a texture;
