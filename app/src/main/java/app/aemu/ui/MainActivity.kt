@@ -110,6 +110,7 @@ import app.aemu.R
 import androidx.compose.ui.res.stringResource
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.List
+import androidx.compose.material.icons.rounded.Diamond
 import android.content.Context
 
 const val ACTION_BOOT = "app.aemu.BOOT"
@@ -257,6 +258,10 @@ fun Library(model: LibraryModel) {
                 actions = {
                     IconButton(onClick = { ctx.startActivity(Intent(ctx, RomCatalogActivity::class.java)) }) {
                         Icon(Icons.Rounded.List, stringResource(R.string.catalog_title))
+                    }
+                    // Firmware artifacts, 2026-12-23: next to the ROM catalog, as the user asked.
+                    IconButton(onClick = { ctx.startActivity(Intent(ctx, ArtifactsActivity::class.java)) }) {
+                        Icon(Icons.Rounded.Diamond, stringResource(R.string.art_title))
                     }
                     IconButton(onClick = { help = true }) { Icon(Icons.Rounded.Info, stringResource(R.string.help)) }
                     IconButton(onClick = { ctx.startActivity(Intent(ctx, AppSettingsActivity::class.java)) }) { Icon(Icons.Rounded.Settings, stringResource(R.string.settings)) } },
