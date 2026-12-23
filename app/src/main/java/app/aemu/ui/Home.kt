@@ -32,7 +32,9 @@ import androidx.compose.material.icons.rounded.FileOpen
 import androidx.compose.material.icons.rounded.Inventory2
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Thermostat
+import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.ScreenRotation
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -117,7 +119,17 @@ fun MachineCard(
     val scale by animateFloatAsState(if (pressed) 0.96f else 1f, spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMedium), label = "press")
     var menu by remember { mutableStateOf(false) }
     var thermal by remember { mutableStateOf(false) }
+    var showModelPicker by remember { mutableStateOf(false) }
+    var showFixFacing by remember { mutableStateOf(false) }
     if (thermal) ThermalDialog(img, onDismiss = { thermal = false })
+    DeviceModelDialogs(
+        img = img,
+        showPicker = showModelPicker,
+        showFacing = showFixFacing,
+        onDismissPicker = { showModelPicker = false },
+        onDismissFacing = { showFixFacing = false },
+        onChanged = {},
+    )
     ElevatedCard(
         onClick = onStart,
         interactionSource = press,
@@ -134,8 +146,12 @@ fun MachineCard(
             Box(Modifier.align(Alignment.TopEnd)) {
                 IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, stringResource(R.string.menu), tint = Color.White) }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    DropdownMenuItem(text = { Text(stringResource(R.string.settings)) }, leadingIcon = { Icon(Icons.Rounded.Tune, null) },
+                    DropdownMenuItem(text = { Text(stringResource(R.string.device_settings)) }, leadingIcon = { Icon(Icons.Rounded.Tune, null) },
                         onClick = { menu = false; onSettings() })
+                    DropdownMenuItem(text = { Text(stringResource(R.string.neo3d_change_model)) }, leadingIcon = { Icon(Icons.Rounded.PhoneAndroid, null) },
+                        onClick = { menu = false; showModelPicker = true })
+                    DropdownMenuItem(text = { Text(stringResource(R.string.neo3d_fix_facing)) }, leadingIcon = { Icon(Icons.Rounded.ScreenRotation, null) },
+                        onClick = { menu = false; showFixFacing = true })
                     DropdownMenuItem(text = { Text(stringResource(R.string.thermal_menu)) }, leadingIcon = { Icon(Icons.Rounded.Thermostat, null) },
                         onClick = { menu = false; thermal = true })
                     DropdownMenuItem(text = { Text(stringResource(R.string.rename)) }, leadingIcon = { Icon(Icons.Rounded.Edit, null) },

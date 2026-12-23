@@ -193,6 +193,33 @@ object AppPrefs {
             .apply()
     }
 
+    /**
+     * Neo 3D "Fix model facing": hand-made orientation corrections, one per
+     * device+model pair, as JSON. See Neo3dFacings for the keying rules.
+     */
+    fun neo3dFacings(ctx: Context): Map<String, app.aemu.neo3d.Neo3dFacing> =
+        app.aemu.neo3d.Neo3dFacings.decode(sp(ctx).getString("neo3d_facings", "") ?: "")
+
+    fun setNeo3dFacing(
+        ctx: Context,
+        deviceId: String,
+        modelId: String,
+        facing: app.aemu.neo3d.Neo3dFacing,
+    ) {
+        val next = app.aemu.neo3d.Neo3dFacings.with(neo3dFacings(ctx), deviceId, modelId, facing)
+        sp(ctx).edit()
+            .putString("neo3d_facings", app.aemu.neo3d.Neo3dFacings.encode(next))
+            .apply()
+    }
+
+    /** Forgets facing corrections for a model that left the library. */
+    fun clearNeo3dFacingsFor(ctx: Context, modelId: String) {
+        val next = app.aemu.neo3d.Neo3dFacings.withoutModel(neo3dFacings(ctx), modelId)
+        sp(ctx).edit()
+            .putString("neo3d_facings", app.aemu.neo3d.Neo3dFacings.encode(next))
+            .apply()
+    }
+
     fun lastUpdateCheck(ctx: Context): Long = sp(ctx).getLong("last_update_check", 0L)
     fun setLastUpdateCheck(ctx: Context, v: Long) = sp(ctx).edit().putLong("last_update_check", v).apply()
 
