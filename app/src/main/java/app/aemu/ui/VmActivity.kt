@@ -47,6 +47,7 @@ import androidx.compose.material.icons.rounded.Keyboard
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Cast
 import androidx.compose.material.icons.rounded.Screenshot
+import androidx.compose.material.icons.rounded.ViewInAr
 import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Sms
@@ -173,6 +174,15 @@ import androidx.compose.material.icons.rounded.ScreenRotation
 /** Процесс :vm держит ровно одну машину. */
 object VmHost {
     @Volatile var vm: GuestVm? = null
+
+    /**
+     * Live-frame grabber for the AR desk (same path as VNC/recording), set by
+     * VmActivity while it exists. Fills ARGB pixels at the guest resolution;
+     * never call on the main thread.
+     */
+    @Volatile var frameGrabber: ((IntArray) -> Boolean)? = null
+    @Volatile var guestWidth = 0
+    @Volatile var guestHeight = 0
 }
 
 class VmActivity : ComponentActivity() {
@@ -329,6 +339,9 @@ class VmActivity : ComponentActivity() {
             }
         }
         guestW = gw; guestH = gh
+        VmHost.guestWidth = gw
+        VmHost.guestHeight = gh
+        VmHost.frameGrabber = { px -> grabFrame(px) }
         guest = GuestScreen(this, gw, gh).apply {
             input = vm.input
             fb = if (vm.recoveryMode) app.aemu.core.RecoveryImage.fb(vm.paths) else vm.paths.fb
@@ -1244,6 +1257,12 @@ class VmActivity : ComponentActivity() {
                         enabled = running, onClick = { menu = false; dialog = Dlg.SHELL })
                     DropdownMenuItem(text = { Text(stringResource(R.string.m_screenshot)) }, leadingIcon = { Icon(Icons.Rounded.Screenshot, null) },
                         enabled = running, onClick = { menu = false; screenshot() })
+                    // the phone on a real desk (ARCore); the VM keeps running behind it
+                    DropdownMenuItem(text = { Text(stringResource(R.string.m_ar_desk)) }, leadingIcon = { Icon(Icons.Rounded.ViewInAr, null) },
+                        enabled = running, onClick = {
+                            menu = false
+                            startActivity(Intent(this@VmActivity, ArDeskActivity::class.java))
+                        })
                     DropdownMenuItem(text = { Text(stringResource(if (vncOn) R.string.m_vnc_stop else R.string.m_vnc)) },
                         leadingIcon = { Icon(Icons.Rounded.Cast, null) },
                         enabled = running || vncOn, onClick = { menu = false; toggleVnc() })

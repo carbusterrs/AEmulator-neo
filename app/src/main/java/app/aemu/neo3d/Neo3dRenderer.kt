@@ -35,13 +35,32 @@ class Neo3dRenderer : GLSurfaceView.Renderer {
     @Volatile var rotationX = 0f
     @Volatile var scale = 1f
     @Volatile var alpha = 1f
+    /** The device's facing correction, applied to the model only (not the screen quad). */
+    @Volatile var facingYaw = 0f
+    @Volatile var facingPitch = 0f
+    /** Hand-set screen area; when present it replaces the model's own screen surface. */
+    @Volatile var screenArea: Neo3dScreenArea? = null
+    /** Bump when [screenBitmap] content changed in place (live AR screen). */
+    @Volatile var screenVersion = 0L
 
     private var program = 0
     private var width = 1
     private var height = 1
     private var uploadedModel: GlbModel? = null
     private var uploadedScreen: Bitmap? = null
+    private var uploadedScreenVersion = -1L
     private var screenTexture = 0
+    private var screenTexW = 0
+    private var screenTexH = 0
+    private var bounds: Neo3dBounds? = null
+    private var quadArea: Neo3dScreenArea? = null
+    private var quadZ = 0f
+    private var quadPosBuf = 0
+    private var quadNorBuf = 0
+    private var quadUvBuf = 0
+    private var quadIdxBuf = 0
+    private var standBufs: IntArray? = null
+    private var standIndexCount = 0
     private val primGl = ArrayList<PrimGl>()
     private val textureCache = HashMap<Int, Int>() // identity hash of textureBytes -> GL id
 
@@ -54,7 +73,10 @@ class Neo3dRenderer : GLSurfaceView.Renderer {
         var texture: Int,
     )
 
-    override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
+    override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) = initGl()
+
+    /** (Re)create GL objects; call when a fresh GL context appears (carousel or AR). */
+    fun initGl() {
         GLES20.glClearColor(0f, 0f, 0f, 0f)
         GLES20.glEnable(GLES20.GL_DEPTH_TEST)
         GLES20.glEnable(GLES20.GL_BLEND)
@@ -63,7 +85,13 @@ class Neo3dRenderer : GLSurfaceView.Renderer {
         // GL context was (re)created: everything must be uploaded again
         uploadedModel = null
         uploadedScreen = null
+        uploadedScreenVersion = -1L
         screenTexture = 0
+        screenTexW = 0
+        screenTexH = 0
+        quadArea = null
+        quadPosBuf = 0; quadNorBuf = 0; quadUvBuf = 0; quadIdxBuf = 0
+        standBufs = null
         primGl.clear()
         textureCache.clear()
     }
@@ -76,44 +104,259 @@ class Neo3dRenderer : GLSurfaceView.Renderer {
 
     override fun onDrawFrame(gl: GL10?) {
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
-        val current = model ?: return
-        if (current !== uploadedModel) upload(current)
-        val screen = screenBitmap
-        if (screen !== uploadedScreen) {
-            if (screenTexture != 0) {
-                GLES20.glDeleteTextures(1, intArrayOf(screenTexture), 0)
-                screenTexture = 0
-            }
-            if (screen != null && !screen.isRecycled) screenTexture = uploadBitmap(screen, GLES20.GL_CLAMP_TO_EDGE, GLES20.GL_CLAMP_TO_EDGE)
-            uploadedScreen = screen
-        }
-        if (program == 0) return
-        GLES20.glUseProgram(program)
-
         val proj = FloatArray(16)
         val aspect = width.toFloat() / height
         Matrix.perspectiveM(proj, 0, 34f, aspect, 0.1f, 30f)
         val view = FloatArray(16)
         Matrix.setLookAtM(view, 0, 0f, 0.12f, 4.6f, 0f, 0f, 0f, 0f, 1f, 0f)
+        val base = FloatArray(16)
+        Matrix.setIdentityM(base, 0)
+        Matrix.rotateM(base, 0, rotationX, 1f, 0f, 0f)
+        Matrix.rotateM(base, 0, rotationY, 0f, 1f, 0f)
+        Matrix.scaleM(base, 0, scale, scale, scale)
         val modelM = FloatArray(16)
-        Matrix.setIdentityM(modelM, 0)
-        Matrix.rotateM(modelM, 0, rotationX, 1f, 0f, 0f)
-        Matrix.rotateM(modelM, 0, rotationY, 0f, 1f, 0f)
-        Matrix.scaleM(modelM, 0, scale, scale, scale)
+        Matrix.multiplyMM(modelM, 0, base, 0, facingMatrix(), 0)
         val mvp = FloatArray(16)
         val tmp = FloatArray(16)
         Matrix.multiplyMM(tmp, 0, view, 0, modelM, 0)
         Matrix.multiplyMM(mvp, 0, proj, 0, tmp, 0)
+        val quadMvp = FloatArray(16)
+        Matrix.multiplyMM(tmp, 0, view, 0, base, 0)
+        Matrix.multiplyMM(quadMvp, 0, proj, 0, tmp, 0)
+        drawScene(mvp, modelM, quadMvp, base, floatArrayOf(0f, 0.12f, 4.6f), floatArrayOf(-0.45f, 0.75f, 0.85f))
+    }
 
+    /** The facing correction as a matrix (pitch after yaw, as the carousel always did). */
+    fun facingMatrix(): FloatArray {
+        val m = FloatArray(16)
+        Matrix.setIdentityM(m, 0)
+        Matrix.rotateM(m, 0, facingPitch, 1f, 0f, 0f)
+        Matrix.rotateM(m, 0, facingYaw, 0f, 1f, 0f)
+        return m
+    }
+
+    /**
+     * Draw the model (and its screen) with caller-supplied matrices — the AR
+     * desk places the same phone on a real surface this way. [modelM] includes
+     * the facing correction; [quadM] is the same placement without it, because
+     * the hand-set screen area already lives in facing space. GL thread only.
+     */
+    fun drawScene(
+        mvp: FloatArray, modelM: FloatArray, quadMvp: FloatArray, quadM: FloatArray,
+        camPos: FloatArray, lightDir: FloatArray,
+    ) {
+        val current = model ?: return
+        if (current !== uploadedModel) upload(current)
+        updateScreenTexture()
+        if (program == 0) return
+        GLES20.glUseProgram(program)
         uniformMatrix("uMvp", mvp)
         uniformMatrix("uModel", modelM)
-        uniform3("uLightDir", -0.45f, 0.75f, 0.85f)
-        uniform3("uCamPos", 0f, 0.12f, 4.6f)
+        uniform3("uLightDir", lightDir[0], lightDir[1], lightDir[2])
+        uniform3("uCamPos", camPos[0], camPos[1], camPos[2])
         uniform1("uAlpha", alpha)
-
         // opaque first, then blended, so glass-like parts sort after the body
         val ordered = primGl.sortedBy { it.prim.alphaBlend }
         for (pg in ordered) drawPrim(pg)
+        drawScreenQuad(quadMvp, quadM, camPos, lightDir)
+    }
+
+    private fun updateScreenTexture() {
+        val screen = screenBitmap
+        if (screen === uploadedScreen && screenVersion == uploadedScreenVersion) return
+        if (screen == null || screen.isRecycled) {
+            if (screenTexture != 0) {
+                GLES20.glDeleteTextures(1, intArrayOf(screenTexture), 0)
+                screenTexture = 0
+                screenTexW = 0; screenTexH = 0
+            }
+        } else if (screenTexture != 0 && screen.width == screenTexW && screen.height == screenTexH) {
+            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, screenTexture)
+            GLUtils.texSubImage2D(GLES20.GL_TEXTURE_2D, 0, 0, 0, screen)
+            GLES20.glGenerateMipmap(GLES20.GL_TEXTURE_2D)
+        } else {
+            if (screenTexture != 0) GLES20.glDeleteTextures(1, intArrayOf(screenTexture), 0)
+            screenTexture = uploadBitmap(screen, GLES20.GL_CLAMP_TO_EDGE, GLES20.GL_CLAMP_TO_EDGE)
+            screenTexW = screen.width; screenTexH = screen.height
+        }
+        uploadedScreen = screen
+        uploadedScreenVersion = screenVersion
+    }
+
+    /** The hand-set screen: a quad through the marked corners, just ahead of the front face. */
+    private fun drawScreenQuad(quadMvp: FloatArray, quadM: FloatArray, camPos: FloatArray, lightDir: FloatArray) {
+        val area = screenArea ?: return
+        if (screenTexture == 0) return
+        val b = bounds ?: return
+        val z = facingSpaceBox(b, Neo3dFacing(facingYaw, facingPitch)).maxOf { it[2] } + 0.012f
+        if (area != quadArea || z != quadZ || quadPosBuf == 0) {
+            if (quadPosBuf != 0) {
+                GLES20.glDeleteBuffers(4, intArrayOf(quadPosBuf, quadNorBuf, quadUvBuf, quadIdxBuf), 0)
+            }
+            val pos = FloatArray(12)
+            for (i in 0 until 4) {
+                pos[i * 3] = area.corners[i * 2]
+                pos[i * 3 + 1] = area.corners[i * 2 + 1]
+                pos[i * 3 + 2] = z
+            }
+            quadPosBuf = uploadFloats(pos)
+            quadNorBuf = uploadFloats(floatArrayOf(0f, 0f, 1f, 0f, 0f, 1f, 0f, 0f, 1f, 0f, 0f, 1f))
+            quadUvBuf = uploadFloats(floatArrayOf(0f, 0f, 1f, 0f, 1f, 1f, 0f, 1f))
+            quadIdxBuf = uploadInts(intArrayOf(0, 1, 2, 0, 2, 3))
+            quadArea = area
+            quadZ = z
+        }
+        GLES20.glUseProgram(program)
+        uniformMatrix("uMvp", quadMvp)
+        uniformMatrix("uModel", quadM)
+        uniform3("uLightDir", lightDir[0], lightDir[1], lightDir[2])
+        uniform3("uCamPos", camPos[0], camPos[1], camPos[2])
+        uniform1("uAlpha", alpha)
+        GLES20.glDisable(GLES20.GL_CULL_FACE)
+        GLES20.glDepthMask(true)
+        GLES20.glEnable(GLES20.GL_POLYGON_OFFSET_FILL)
+        GLES20.glPolygonOffset(-2f, -2f)
+        bindAttribs(quadPosBuf, quadNorBuf, quadUvBuf)
+        uniform1("uHasTex", 1f)
+        GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, screenTexture)
+        GLES20.glUniform1i(GLES20.glGetUniformLocation(program, "uTex"), 0)
+        uniform4("uColor", floatArrayOf(1f, 1f, 1f, 1f))
+        uniform3("uEmissive", 0f, 0f, 0f)
+        uniform1("uMetallic", 0f)
+        uniform1("uRoughness", 1f)
+        uniform1("uCutoff", 0f)
+        uniform1("uUnlit", 1f)
+        GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, quadIdxBuf)
+        GLES20.glDrawElements(GLES20.GL_TRIANGLES, 6, GLES20.GL_UNSIGNED_INT, 0)
+        GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0)
+        GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, 0)
+        GLES20.glDisable(GLES20.GL_POLYGON_OFFSET_FILL)
+    }
+
+    private fun bindAttribs(posBuf: Int, norBuf: Int, uvBuf: Int) {
+        val aPos = GLES20.glGetAttribLocation(program, "aPos")
+        val aNor = GLES20.glGetAttribLocation(program, "aNor")
+        val aUv = GLES20.glGetAttribLocation(program, "aUv")
+        GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, posBuf)
+        GLES20.glEnableVertexAttribArray(aPos)
+        GLES20.glVertexAttribPointer(aPos, 3, GLES20.GL_FLOAT, false, 0, 0)
+        GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, norBuf)
+        GLES20.glEnableVertexAttribArray(aNor)
+        GLES20.glVertexAttribPointer(aNor, 3, GLES20.GL_FLOAT, false, 0, 0)
+        if (uvBuf != 0) {
+            GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, uvBuf)
+            GLES20.glEnableVertexAttribArray(aUv)
+            GLES20.glVertexAttribPointer(aUv, 2, GLES20.GL_FLOAT, false, 0, 0)
+        } else {
+            GLES20.glDisableVertexAttribArray(aUv)
+            GLES20.glVertexAttrib2f(aUv, 0f, 0f)
+        }
+    }
+
+    /**
+     * The AR desk stand: a low disc (unit radius, height 1, base at y=0) with a
+     * front lip, scaled by [modelM]. Drawn with the model program, matte dark.
+     */
+    fun drawStand(mvp: FloatArray, modelM: FloatArray, camPos: FloatArray, lightDir: FloatArray, alpha: Float = 1f) {
+        if (program == 0) return
+        if (standBufs == null) buildStand()
+        val bufs = standBufs ?: return
+        GLES20.glUseProgram(program)
+        uniformMatrix("uMvp", mvp)
+        uniformMatrix("uModel", modelM)
+        uniform3("uLightDir", lightDir[0], lightDir[1], lightDir[2])
+        uniform3("uCamPos", camPos[0], camPos[1], camPos[2])
+        uniform1("uAlpha", alpha)
+        GLES20.glDisable(GLES20.GL_CULL_FACE)
+        GLES20.glDepthMask(true)
+        bindAttribs(bufs[0], bufs[1], 0)
+        uniform1("uHasTex", 0f)
+        uniform4("uColor", floatArrayOf(0.16f, 0.17f, 0.20f, 1f))
+        uniform3("uEmissive", 0f, 0f, 0f)
+        uniform1("uMetallic", 0.1f)
+        uniform1("uRoughness", 0.85f)
+        uniform1("uCutoff", 0f)
+        uniform1("uUnlit", 0f)
+        GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, bufs[2])
+        GLES20.glDrawElements(GLES20.GL_TRIANGLES, standIndexCount, GLES20.GL_UNSIGNED_INT, 0)
+        GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0)
+        GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, 0)
+    }
+
+    private fun buildStand() {
+        val pos = ArrayList<Float>()
+        val nor = ArrayList<Float>()
+        val idx = ArrayList<Int>()
+        fun vert(x: Float, y: Float, z: Float, nx: Float, ny: Float, nz: Float): Int {
+            pos.add(x); pos.add(y); pos.add(z); nor.add(nx); nor.add(ny); nor.add(nz)
+            return pos.size / 3 - 1
+        }
+        val seg = 48
+        val topCentre = vert(0f, 1f, 0f, 0f, 1f, 0f)
+        val botCentre = vert(0f, 0f, 0f, 0f, -1f, 0f)
+        var prevTop = -1; var prevBot = -1; var firstTop = -1; var firstBot = -1
+        for (i in 0..seg) {
+            val a = (i % seg) * 2.0 * Math.PI / seg
+            val x = kotlin.math.cos(a).toFloat(); val z = kotlin.math.sin(a).toFloat()
+            val t = vert(x, 1f, z, 0f, 1f, 0f)
+            val b = vert(x, 0f, z, x, 0f, z)
+            if (i == 0) { firstTop = t; firstBot = b }
+            if (prevTop >= 0) {
+                idx.addAll(listOf(topCentre, t, prevTop))
+                idx.addAll(listOf(prevTop, t, b, prevTop, b, prevBot))
+                idx.addAll(listOf(botCentre, prevBot, b))
+            }
+            prevTop = t; prevBot = b
+        }
+        // front lip the phone leans against: a small box at +z
+        val lip = arrayOf(
+            floatArrayOf(-0.55f, 1f, 0.72f), floatArrayOf(0.55f, 1f, 0.72f),
+            floatArrayOf(0.55f, 2.6f, 0.72f), floatArrayOf(-0.55f, 2.6f, 0.72f),
+            floatArrayOf(-0.55f, 1f, 0.92f), floatArrayOf(0.55f, 1f, 0.92f),
+            floatArrayOf(0.55f, 2.6f, 0.92f), floatArrayOf(-0.55f, 2.6f, 0.92f),
+        )
+        val base = pos.size / 3
+        for (v in lip) vert(v[0], v[1], v[2], 0f, 0f, 1f)
+        val faces = intArrayOf(0, 1, 2, 0, 2, 3, 5, 4, 7, 5, 7, 6, 4, 0, 3, 4, 3, 7,
+            1, 5, 6, 1, 6, 2, 3, 2, 6, 3, 6, 7)
+        for (f in faces) idx.add(base + f)
+        standBufs = intArrayOf(
+            uploadFloats(pos.toFloatArray()),
+            uploadFloats(nor.toFloatArray()),
+            uploadInts(idx.toIntArray()),
+        )
+        standIndexCount = idx.size
+    }
+
+    /** A flat line loop (AR plane outline) with the model program, unlit. */
+    fun drawLineLoop(mvp: FloatArray, verts: FloatArray, color: FloatArray) {
+        if (program == 0 || verts.size < 6) return
+        val buf = uploadFloats(verts)
+        GLES20.glUseProgram(program)
+        uniformMatrix("uMvp", mvp)
+        val identity = FloatArray(16); Matrix.setIdentityM(identity, 0)
+        uniformMatrix("uModel", identity)
+        uniform3("uLightDir", 0f, 1f, 0f)
+        uniform3("uCamPos", 0f, 0f, 0f)
+        uniform1("uAlpha", 1f)
+        GLES20.glDisable(GLES20.GL_CULL_FACE)
+        GLES20.glDepthMask(false)
+        val nor = FloatArray(verts.size) { if (it % 3 == 1) 1f else 0f }
+        val norBuf = uploadFloats(nor)
+        bindAttribs(buf, norBuf, 0)
+        uniform1("uHasTex", 0f)
+        uniform4("uColor", color)
+        uniform3("uEmissive", 0f, 0f, 0f)
+        uniform1("uMetallic", 0f)
+        uniform1("uRoughness", 1f)
+        uniform1("uCutoff", 0f)
+        uniform1("uUnlit", 1f)
+        GLES20.glLineWidth(3f)
+        GLES20.glDrawArrays(GLES20.GL_LINE_LOOP, 0, verts.size / 3)
+        GLES20.glDepthMask(true)
+        GLES20.glDeleteBuffers(2, intArrayOf(buf, norBuf), 0)
+        GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0)
     }
 
     private fun drawPrim(pg: PrimGl) {
@@ -124,25 +367,10 @@ class Neo3dRenderer : GLSurfaceView.Renderer {
         }
         GLES20.glDepthMask(!p.alphaBlend)
 
-        val aPos = GLES20.glGetAttribLocation(program, "aPos")
-        val aNor = GLES20.glGetAttribLocation(program, "aNor")
-        val aUv = GLES20.glGetAttribLocation(program, "aUv")
-        GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, pg.posBuf)
-        GLES20.glEnableVertexAttribArray(aPos)
-        GLES20.glVertexAttribPointer(aPos, 3, GLES20.GL_FLOAT, false, 0, 0)
-        GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, pg.norBuf)
-        GLES20.glEnableVertexAttribArray(aNor)
-        GLES20.glVertexAttribPointer(aNor, 3, GLES20.GL_FLOAT, false, 0, 0)
-        if (pg.uvBuf != 0) {
-            GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, pg.uvBuf)
-            GLES20.glEnableVertexAttribArray(aUv)
-            GLES20.glVertexAttribPointer(aUv, 2, GLES20.GL_FLOAT, false, 0, 0)
-        } else {
-            GLES20.glDisableVertexAttribArray(aUv)
-            GLES20.glVertexAttrib2f(aUv, 0f, 0f)
-        }
+        bindAttribs(pg.posBuf, pg.norBuf, pg.uvBuf)
 
-        val texId = if (p.isScreen && screenTexture != 0) screenTexture else pg.texture
+        // a hand-set screen area wins over the model's own screen surface
+        val texId = if (p.isScreen && screenTexture != 0 && screenArea == null) screenTexture else pg.texture
         uniform1("uHasTex", if (texId != 0 && pg.uvBuf != 0) 1f else 0f)
         if (texId != 0) {
             GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
@@ -154,7 +382,7 @@ class Neo3dRenderer : GLSurfaceView.Renderer {
         uniform1("uMetallic", p.metallic)
         uniform1("uRoughness", p.roughness)
         uniform1("uCutoff", p.alphaCutoff)
-        uniform1("uUnlit", if (p.unlit || p.isScreen) 1f else 0f)
+        uniform1("uUnlit", if (p.unlit || (p.isScreen && screenArea == null)) 1f else 0f)
 
         GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, pg.idxBuf)
         GLES20.glDrawElements(GLES20.GL_TRIANGLES, p.indices.size, GLES20.GL_UNSIGNED_INT, 0)
@@ -190,6 +418,8 @@ class Neo3dRenderer : GLSurfaceView.Renderer {
             )
         }
         uploadedModel = model
+        bounds = neo3dBounds(model)
+        quadArea = null
     }
 
     private fun glWrap(wrap: Int) = when (wrap) {

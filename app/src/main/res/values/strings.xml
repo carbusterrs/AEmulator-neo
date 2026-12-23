@@ -557,4 +557,19 @@
     <string name="bench_clear_all">Clear all history</string>
     <string name="bench_clear_device">Clear history of %1$s</string>
     <string name="bench_clear_confirm">The recorded boot times will be deleted. The devices themselves are not touched.</string>
+
+    <string name="neo3d_screen_area">Set screen area</string>
+    <string name="neo3d_screen_area_hint">Drag the four corners onto the display of the model of %1$s. The firmware screen will be shown in the marked area. Cancel keeps the previous area; Reset removes it.</string>
+    <string name="m_ar_desk">Phone on desk (AR)</string>
+    <string name="ar_title">Phone on desk (AR)</string>
+    <string name="ar_checking">Checking AR support…</string>
+    <string name="ar_camera_needed">AR needs the camera to see your desk. The camera is used only for this view; nothing is recorded.</string>
+    <string name="ar_allow_camera">Allow camera</string>
+    <string name="ar_unsupported">This device does not support ARCore, so the phone cannot be placed on a real desk here.</string>
+    <string name="ar_install_needed">Google Play Services for AR needs to be installed or updated for the AR desk.</string>
+    <string name="ar_install">Install / update</string>
+    <string name="ar_failed">AR could not start. The emulated phone keeps running.</string>
+    <string name="ar_hint_searching">Move the phone slowly so the desk surface can be found…</string>
+    <string name="ar_hint_place">Tap the desk to place the phone on its stand.</string>
+    <string name="ar_hint_placed">Drag to move, twist with two fingers to rotate, pinch to resize. Tap the screen to touch the guest.</string>
 </resources>

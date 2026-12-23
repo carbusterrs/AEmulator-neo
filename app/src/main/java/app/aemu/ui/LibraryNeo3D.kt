@@ -48,6 +48,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.CropFree
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.RotateLeft
 import androidx.compose.material.icons.rounded.RotateRight
@@ -111,6 +112,11 @@ import app.aemu.neo3d.Neo3dResolvedModel
 import app.aemu.neo3d.Neo3dModelCache
 import app.aemu.neo3d.Neo3dModelInfo
 import app.aemu.neo3d.Neo3dRenderer
+import app.aemu.neo3d.Neo3dScreenArea
+import app.aemu.neo3d.Neo3dScreenAreas
+import app.aemu.neo3d.Neo3dStage
+import app.aemu.neo3d.neo3dDefaultScreenArea
+import app.aemu.neo3d.neo3dFrontZ
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -147,6 +153,7 @@ internal fun LibraryNeo3D(
     var assignments by remember { mutableStateOf(AppPrefs.neo3dAssignments(ctx)) }
     var currentId by remember { mutableStateOf<String?>(null) }
     var facings by remember { mutableStateOf(AppPrefs.neo3dFacings(ctx)) }
+    var screenAreas by remember { mutableStateOf(AppPrefs.neo3dScreenAreas(ctx)) }
 
     val resolved = remember(models, assignments, defaultId, images) {
         images.associate { img ->
@@ -186,7 +193,7 @@ internal fun LibraryNeo3D(
             )
         } else {
             NeoCarousel(
-                images, activeVmId, baseNameOf, resolved, parsed, facings,
+                images, activeVmId, baseNameOf, resolved, parsed, facings, screenAreas,
                 onCurrent = { currentId = it },
                 onStart, onSettings, onRename, onDelete,
                 settingsButton = { img ->
@@ -194,6 +201,7 @@ internal fun LibraryNeo3D(
                         assignments = AppPrefs.neo3dAssignments(ctx)
                         defaultId = AppPrefs.neo3dModel(ctx)
                         facings = AppPrefs.neo3dFacings(ctx)
+                        screenAreas = AppPrefs.neo3dScreenAreas(ctx)
                         if (reloadModels) reload++
                     }
                 },
@@ -210,6 +218,7 @@ private fun NeoCarousel(
     resolved: Map<String, Neo3dResolvedModel>,
     parsed: Map<String, Result<GlbModel>>,
     facings: Map<String, Neo3dFacing>,
+    screenAreas: Map<String, Neo3dScreenArea>,
     onCurrent: (String) -> Unit,
     onStart: (GuestImage, Boolean) -> Unit,
     onSettings: (GuestImage) -> Unit,
@@ -300,13 +309,16 @@ private fun NeoCarousel(
                     }
                     val pageModel = resolved[img.id]?.model
                     val facing = Neo3dFacings.of(facings, img.id, pageModel?.id)
+                    val screenArea = Neo3dScreenAreas.of(screenAreas, img.id, pageModel?.id)
                     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
                         NeoStage(
                             model = pageModel?.let { parsed[it.id]?.getOrNull() },
                             modelError = pageModel?.let { parsed[it.id]?.exceptionOrNull()?.message },
                             screen = screen,
-                            rotationY = offset * 38f + tilt.y * front + flip + facing.yawDeg,
-                            rotationX = tilt.x * front + facing.pitchDeg,
+                            rotationY = offset * 38f + tilt.y * front + flip,
+                            rotationX = tilt.x * front,
+                            facing = facing,
+                            screenArea = screenArea,
                             scale = (0.78f + 0.22f * front) * (1f + 0.25f * zoom),
                             alpha = (0.45f + 0.55f * front) * (1f - zoom * 0.6f) * rise,
                             glow = glow,
@@ -331,6 +343,8 @@ private fun NeoStage(
     screen: Bitmap?,
     rotationY: Float,
     rotationX: Float,
+    facing: Neo3dFacing = Neo3dFacing(),
+    screenArea: Neo3dScreenArea? = null,
     scale: Float,
     alpha: Float,
     glow: Color,
@@ -380,6 +394,9 @@ private fun NeoStage(
                     renderer.screenBitmap = screen
                     renderer.rotationY = rotationY
                     renderer.rotationX = rotationX
+                    renderer.facingYaw = facing.yawDeg
+                    renderer.facingPitch = facing.pitchDeg
+                    renderer.screenArea = screenArea
                     renderer.scale = scale
                     renderer.alpha = alpha
                     view.alpha = alpha
@@ -436,6 +453,7 @@ internal fun DeviceContextMenuButton(
     var menu by remember { mutableStateOf(false) }
     var showPicker by remember { mutableStateOf(false) }
     var showFacing by remember { mutableStateOf(false) }
+    var showScreenArea by remember { mutableStateOf(false) }
     Box {
         FilledTonalIconButton(onClick = { menu = true }) {
             Icon(Icons.Rounded.Tune, stringResource(R.string.device_menu))
@@ -456,14 +474,21 @@ internal fun DeviceContextMenuButton(
                 leadingIcon = { Icon(Icons.Rounded.ScreenRotation, null) },
                 onClick = { menu = false; showFacing = true },
             )
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.neo3d_screen_area)) },
+                leadingIcon = { Icon(Icons.Rounded.CropFree, null) },
+                onClick = { menu = false; showScreenArea = true },
+            )
         }
     }
     DeviceModelDialogs(
         img = img,
         showPicker = showPicker,
         showFacing = showFacing,
+        showScreenArea = showScreenArea,
         onDismissPicker = { showPicker = false },
         onDismissFacing = { showFacing = false },
+        onDismissScreenArea = { showScreenArea = false },
         onChanged = onChanged,
     )
 }
@@ -479,18 +504,20 @@ internal fun DeviceModelDialogs(
     img: GuestImage,
     showPicker: Boolean,
     showFacing: Boolean,
+    showScreenArea: Boolean = false,
     onDismissPicker: () -> Unit,
     onDismissFacing: () -> Unit,
+    onDismissScreenArea: () -> Unit = {},
     onChanged: (reloadModels: Boolean) -> Unit,
 ) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var reload by remember { mutableIntStateOf(0) }
-    val models = remember(reload, showPicker, showFacing) { Neo3dLibrary.all(ctx) }
-    var assignments by remember(showPicker, showFacing) {
+    val models = remember(reload, showPicker, showFacing, showScreenArea) { Neo3dLibrary.all(ctx) }
+    var assignments by remember(showPicker, showFacing, showScreenArea) {
         mutableStateOf(AppPrefs.neo3dAssignments(ctx))
     }
-    var defaultId by remember(showPicker, showFacing) { mutableStateOf(AppPrefs.neo3dModel(ctx)) }
+    var defaultId by remember(showPicker, showFacing, showScreenArea) { mutableStateOf(AppPrefs.neo3dModel(ctx)) }
     var deleteModel by remember { mutableStateOf<Neo3dModelInfo?>(null) }
     val resolved = remember(models, assignments, defaultId, img.id) {
         Neo3dAssignments.resolve(models, assignments, neo3dIdentity(img), defaultId)
@@ -549,6 +576,18 @@ internal fun DeviceModelDialogs(
         )
     }
 
+    if (showScreenArea) {
+        ScreenAreaDialog(
+            img = img,
+            modelInfo = resolved.model,
+            onDismiss = onDismissScreenArea,
+            onSaved = {
+                onChanged(false)
+                onDismissScreenArea()
+            },
+        )
+    }
+
     if (showFacing) {
         FixModelFacingDialog(
             img = img,
@@ -574,6 +613,7 @@ internal fun DeviceModelDialogs(
                         // no dangling assignments or facing corrections
                         AppPrefs.clearNeo3dAssignmentsFor(ctx, info.id)
                         AppPrefs.clearNeo3dFacingsFor(ctx, info.id)
+                        AppPrefs.clearNeo3dScreenAreasFor(ctx, info.id)
                         assignments = AppPrefs.neo3dAssignments(ctx)
                         if (defaultId == info.id) {
                             defaultId = ""
@@ -642,8 +682,9 @@ private fun FixModelFacingDialog(
                         model = parsed?.getOrNull(),
                         modelError = parsed?.exceptionOrNull()?.message,
                         screen = screen,
-                        rotationY = draft.yawDeg,
-                        rotationX = draft.pitchDeg,
+                        rotationY = 0f,
+                        rotationX = 0f,
+                        facing = draft,
                         scale = 1f, alpha = 1f,
                         glow = MaterialTheme.colorScheme.primary,
                         widthDp = 230.dp,
@@ -680,6 +721,154 @@ private fun FixModelFacingDialog(
                 enabled = modelInfo != null,
                 onClick = {
                     modelInfo?.let { AppPrefs.setNeo3dFacing(ctx, img.id, it.id, draft) }
+                    onSaved()
+                },
+            ) { Text(stringResource(R.string.save)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+        },
+    )
+}
+
+
+/**
+ * "Ustaw obszar ekranu": mark where the firmware screen sits on this device's
+ * model, for GLB models without a screen surface of their own. The model is
+ * shown with its facing correction; drag the four corners onto the real
+ * display and the preview screen follows live. Saved per device+model;
+ * cancel saves nothing, reset removes the hand-set area (back to the model's
+ * own screen surface, if it has one).
+ */
+@Composable
+private fun ScreenAreaDialog(
+    img: GuestImage,
+    modelInfo: Neo3dModelInfo?,
+    onDismiss: () -> Unit,
+    onSaved: () -> Unit,
+) {
+    val ctx = LocalContext.current
+    val facing = remember(img.id, modelInfo?.id) {
+        Neo3dFacings.of(AppPrefs.neo3dFacings(ctx), img.id, modelInfo?.id)
+    }
+    val saved = remember(img.id, modelInfo?.id) {
+        Neo3dScreenAreas.of(AppPrefs.neo3dScreenAreas(ctx), img.id, modelInfo?.id)
+    }
+    val parsed by produceState<Result<GlbModel>?>(null, modelInfo?.id) {
+        value = modelInfo?.let { info ->
+            withContext(Dispatchers.IO) { runCatching { Neo3dModelCache.get(ctx, info) } }
+        }
+    }
+    val model = parsed?.getOrNull()
+    var draft by remember(img.id, modelInfo?.id) { mutableStateOf(saved) }
+    LaunchedEffect(model) {
+        if (draft == null && model != null) draft = neo3dDefaultScreenArea(model, facing)
+    }
+    val screen = remember(img.id) { styledScreenBitmap(img) }
+    val stageW = 260.dp
+    val stageH = stageW * 1.42f
+    val aspect = 1f / 1.42f
+    val frontZ = remember(model, facing) { model?.let { neo3dFrontZ(it, facing) + 0.012f } ?: 0.1f }
+    val accent = MaterialTheme.colorScheme.primary
+    val latestDraft by rememberUpdatedState(draft)
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.neo3d_screen_area)) },
+        text = {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    stringResource(R.string.neo3d_screen_area_hint, img.name),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Box(Modifier.size(stageW, stageH), contentAlignment = Alignment.Center) {
+                    NeoStage(
+                        model = model,
+                        modelError = parsed?.exceptionOrNull()?.message,
+                        screen = screen,
+                        rotationY = 0f,
+                        rotationX = 0f,
+                        facing = facing,
+                        screenArea = draft,
+                        scale = 1f, alpha = 1f,
+                        glow = accent,
+                        widthDp = stageW,
+                        onTap = null,
+                    )
+                    val area = draft
+                    if (area != null && model != null) {
+                        Canvas(
+                            Modifier.size(stageW, stageH)
+                                .pointerInput(img.id, modelInfo?.id, frontZ) {
+                                    var corner = -1
+                                    detectDragGestures(
+                                        onDragStart = { offset ->
+                                            val current = latestDraft ?: area
+                                            val pts = (0 until 4).map { i ->
+                                                val (x, y) = current.corner(i)
+                                                val (u, v) = Neo3dStage.toStage(x, y, aspect, frontZ)
+                                                Offset(u * size.width, v * size.height)
+                                            }
+                                            corner = pts.indices.minByOrNull {
+                                                (pts[it] - offset).getDistance()
+                                            } ?: -1
+                                            if (corner >= 0 &&
+                                                (pts[corner] - offset).getDistance() > 72.dp.toPx()
+                                            ) corner = -1
+                                        },
+                                        onDrag = { change, _ ->
+                                            if (corner >= 0) {
+                                                change.consume()
+                                                val u = (change.position.x / size.width).coerceIn(0f, 1f)
+                                                val v = (change.position.y / size.height).coerceIn(0f, 1f)
+                                                val (x, y) = Neo3dStage.toFacing(u, v, aspect, frontZ)
+                                                draft = (latestDraft ?: area).withCorner(corner, x, y)
+                                            }
+                                        },
+                                    )
+                                }
+                        ) {
+                            val pts = (0 until 4).map { i ->
+                                val (x, y) = area.corner(i)
+                                val (u, v) = Neo3dStage.toStage(x, y, aspect, frontZ)
+                                Offset(u * size.width, v * size.height)
+                            }
+                            for (i in 0 until 4) {
+                                drawLine(accent, pts[i], pts[(i + 1) % 4], strokeWidth = 2.5f)
+                            }
+                            for (pt in pts) {
+                                drawCircle(accent, radius = 11f, center = pt)
+                                drawCircle(Color.White, radius = 5f, center = pt)
+                            }
+                        }
+                    }
+                }
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(top = 4.dp),
+                ) {
+                    TextButton(
+                        enabled = modelInfo != null,
+                        onClick = {
+                            // reset removes the hand-set area entirely
+                            modelInfo?.let { AppPrefs.setNeo3dScreenArea(ctx, img.id, it.id, null) }
+                            onSaved()
+                        },
+                    ) { Text(stringResource(R.string.neo3d_facing_reset)) }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                enabled = modelInfo != null && draft != null,
+                onClick = {
+                    val info = modelInfo
+                    val area = draft
+                    if (info != null && area != null) {
+                        AppPrefs.setNeo3dScreenArea(ctx, img.id, info.id, area)
+                    }
                     onSaved()
                 },
             ) { Text(stringResource(R.string.save)) }
