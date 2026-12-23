@@ -539,4 +539,18 @@
     <string name="import_downloading_progress">Downloading firmware file: %1$s of %2$s</string>
     <string name="web_reload">Reload page</string>
     <string name="web_download_unsupported">This download is generated inside the page and cannot be imported automatically.</string>
+    <string name="bench_title">Historical benchmark</string>
+    <string name="bench_empty_title">No results yet</string>
+    <string name="bench_empty">Boot a device and its real boot time will be recorded here. Boot it a few times to see how repeatable it is, then compare your devices.</string>
+    <string name="bench_host_note">Measured on this phone (%1$s). Boot times depend on the host, so compare results from the same phone.</string>
+    <string name="bench_compare">Fastest boot per device</string>
+    <string name="bench_device_sub">Android %1$s (API %2$d) · %3$d boots</string>
+    <string name="bench_best">Best</string>
+    <string name="bench_average">Average</string>
+    <string name="bench_last">Last</string>
+    <string name="bench_screen">screen %1$s</string>
+    <string name="bench_first_boot">first boot</string>
+    <string name="bench_clear_all">Clear all history</string>
+    <string name="bench_clear_device">Clear history of %1$s</string>
+    <string name="bench_clear_confirm">The recorded boot times will be deleted. The devices themselves are not touched.</string>
 </resources>

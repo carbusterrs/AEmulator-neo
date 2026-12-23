@@ -76,6 +76,8 @@
             android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|smallestScreenSize|density|uiMode"
             android:parentActivityName=".ui.MainActivity" />
 
+        <activity android:name=".ui.BenchmarkActivity" android:exported="false"
+            android:parentActivityName=".ui.MainActivity" />
 
         <activity
             android:name=".ui.VmActivity"
