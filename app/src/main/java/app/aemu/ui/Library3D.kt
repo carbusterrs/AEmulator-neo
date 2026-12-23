@@ -1,4 +1,5 @@
-/* AEmulator Super Plus, 2026-10-11: 3D firmware library. GPL-3.0; see LICENSE and NOTICE.md. */
+/* AEmulator Super Plus, 2026-10-11: 3D firmware library. GPL-3.0; see LICENSE and NOTICE.md.
+ * Modified for Neo 3D, 2026-12-22: carousel helpers shared with LibraryNeo3D (internal instead of private). */
 package app.aemu.ui
 
 import app.aemu.core.ImportWarnings
@@ -446,7 +447,7 @@ private fun RunningDot() {
 }
 
 @Composable
-private fun PageDots(count: Int, current: Int) {
+internal fun PageDots(count: Int, current: Int) {
     if (count < 2) return
     Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.Center) {
         for (i in 0 until count.coerceAtMost(12)) {
@@ -462,7 +463,7 @@ private fun PageDots(count: Int, current: Int) {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun Details(img: GuestImage, active: Boolean, baseName: String?, onStart: (GuestImage, Boolean) -> Unit,
+internal fun Details(img: GuestImage, active: Boolean, baseName: String?, onStart: (GuestImage, Boolean) -> Unit,
                     onSettings: (GuestImage) -> Unit, onRename: (GuestImage) -> Unit, onDelete: (GuestImage) -> Unit) {
     val ctx = LocalContext.current
     val lowPowerLabel = stringResource(R.string.lpm_start)
@@ -507,7 +508,7 @@ private fun Details(img: GuestImage, active: Boolean, baseName: String?, onStart
 
 /** Grows every time the library comes back to the screen (e.g. from a VM), so new thumbnails are picked up. */
 @Composable
-private fun rememberResumeCount(): Int {
+internal fun rememberResumeCount(): Int {
     val owner = LocalLifecycleOwner.current
     var n by remember { mutableIntStateOf(0) }
     DisposableEffect(owner) {
@@ -520,7 +521,7 @@ private fun rememberResumeCount(): Int {
 
 /** The firmware's last screen (Screenshot.THUMB in its folder), decoded off the main thread; null before the first boot. */
 @Composable
-private fun rememberThumbnail(img: GuestImage, refresh: Int): ImageBitmap? {
+internal fun rememberThumbnail(img: GuestImage, refresh: Int): ImageBitmap? {
     val ctx = LocalContext.current
     val thumb by produceState<ImageBitmap?>(null, img.id, refresh) {
         value = withContext(Dispatchers.IO) {
@@ -533,15 +534,15 @@ private fun rememberThumbnail(img: GuestImage, refresh: Int): ImageBitmap? {
     return thumb
 }
 
-private fun animationsOn(ctx: Context): Boolean = runCatching {
+internal fun animationsOn(ctx: Context): Boolean = runCatching {
     Settings.Global.getFloat(ctx.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) != 0f
 }.getOrDefault(true)
 
-private class Tilt { var x by mutableFloatStateOf(0f); var y by mutableFloatStateOf(0f) }
+internal class Tilt { var x by mutableFloatStateOf(0f); var y by mutableFloatStateOf(0f) }
 
 /** Degrees the front phone leans, from the accelerometer (low-pass filtered); stays zero without [motion]. */
 @Composable
-private fun rememberDeviceTilt(motion: Boolean): Tilt {
+internal fun rememberDeviceTilt(motion: Boolean): Tilt {
     val ctx = LocalContext.current
     val tilt = remember { Tilt() }
     DisposableEffect(ctx, motion) {
