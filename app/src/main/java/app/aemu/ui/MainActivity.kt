@@ -250,6 +250,7 @@ fun Library(model: LibraryModel) {
         }
     }
 
+    Box(Modifier.fillMaxSize()) {
     Scaffold(
         modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
         topBar = {
@@ -381,6 +382,9 @@ fun Library(model: LibraryModel) {
                 }
             }
         }
+    }
+    // December only: snow over the home screen, never blocking touch.
+    DecemberSnowfall(Modifier.fillMaxSize())
     }
 
     settingsFor?.let { img ->
@@ -742,7 +746,7 @@ private fun ImageCard(img: GuestImage, onStart: () -> Unit, onSettings: () -> Un
                     }
                 }
                 Spacer(Modifier.weight(1f))
-                FilledTonalIconButton(onClick = onSettings) { Icon(Icons.Rounded.Tune, stringResource(R.string.settings)) }
+                DeviceContextMenuButton(img, { onSettings() }) {}
                 FilledTonalIconButton(onClick = onRename) { Icon(Icons.Rounded.Edit, stringResource(R.string.rename)) }
                 FilledTonalIconButton(onClick = onDelete) { Icon(Icons.Rounded.Delete, stringResource(R.string.delete)) }
             }

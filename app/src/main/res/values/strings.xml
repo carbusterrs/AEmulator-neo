@@ -398,7 +398,7 @@
     <string name="as_layout_classic">Classic list</string>
     <string name="as_layout_classic_sub">The classic card list of systems and containers.</string>
     <string name="as_layout_neo3d">Neo 3D</string>
-    <string name="as_layout_neo3d_sub">Like the 3D library, but the phone is a real 3D model (.glb) you can swipe, tilt and flip. Import your own phone models in the model library under the carousel.</string>
+    <string name="as_layout_neo3d_sub">Like the 3D library, but the phone is a real 3D model (.glb) you can swipe, tilt and flip. Import your own phone models in the model library below.</string>
     <string name="neo3d_model_library">Phone models</string>
     <string name="neo3d_import_model">Import model</string>
     <string name="neo3d_imported">Model imported and selected</string>
@@ -407,7 +407,7 @@
     <string name="neo3d_delete_model_text">The imported .glb file will be removed from the model library. Firmwares are not affected.</string>
     <string name="neo3d_builtin">Built-in</string>
     <string name="neo3d_imported_model">Imported</string>
-    <string name="neo3d_empty_hint">Add a firmware and it will stand here as a real 3D phone. You can already pick or import the phone model below.</string>
+    <string name="neo3d_empty_hint">Add a firmware and it will stand here as a real 3D phone. Its model can be changed from the device menu.</string>
     <string name="neo3d_loading_model">Loading model…</string>
     <string name="neo3d_model_error">Could not load this model: %1$s</string>
     <string name="neo3d_model_for">Model for %1$s</string>
@@ -416,10 +416,19 @@
     <string name="neo3d_source_manual">Chosen by you: %1$s</string>
     <string name="neo3d_source_recognized">Recognised from the firmware: %1$s</string>
     <string name="neo3d_source_default">Default model: %1$s</string>
-    <string name="neo3d_library_hint">Each device keeps its own model. A model recognised from the firmware is used automatically; pick one under the carousel to override it for that device only.</string>
+    <string name="neo3d_library_hint">Each device keeps its own model. A model recognised from the firmware is used automatically; use "Change 3D Model" in the device menu to override it for that device only.</string>
     <string name="neo3d_assigned_to">Assigned to: %1$s</string>
     <string name="neo3d_recognised_for">Recognised for: %1$s</string>
     <string name="neo3d_recognises">Recognises: %1$s</string>
+    <string name="device_menu">Device menu</string>
+    <string name="device_settings">Device settings</string>
+    <string name="neo3d_change_model">Change 3D Model</string>
+    <string name="neo3d_fix_facing">Fix model facing</string>
+    <string name="neo3d_fix_facing_hint">Drag to rotate the model of %1$s until it faces you, then save. Cancel keeps the previous facing.</string>
+    <string name="neo3d_facing_degrees">Yaw %1$d°, pitch %2$d°</string>
+    <string name="neo3d_rotate_left">Rotate left 90 degrees</string>
+    <string name="neo3d_rotate_right">Rotate right 90 degrees</string>
+    <string name="neo3d_facing_reset">Reset</string>
     <string name="as_neo3d_models">Neo 3D model library</string>
     <string name="as_neo3d_models_sub">Built-in and imported phone models (.glb), assigned per device</string>
 

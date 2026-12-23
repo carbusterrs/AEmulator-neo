@@ -464,7 +464,11 @@ internal fun PageDots(count: Int, current: Int) {
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun Details(img: GuestImage, active: Boolean, baseName: String?, onStart: (GuestImage, Boolean) -> Unit,
-                    onSettings: (GuestImage) -> Unit, onRename: (GuestImage) -> Unit, onDelete: (GuestImage) -> Unit) {
+                    onSettings: (GuestImage) -> Unit, onRename: (GuestImage) -> Unit, onDelete: (GuestImage) -> Unit,
+                    settingsButton: @Composable (GuestImage) -> Unit = { device ->
+                        // device settings as a context menu (settings / Change 3D Model / Fix model facing)
+                        DeviceContextMenuButton(device, onSettings) {}
+                    }) {
     val ctx = LocalContext.current
     val lowPowerLabel = stringResource(R.string.lpm_start)
     Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -497,7 +501,7 @@ internal fun Details(img: GuestImage, active: Boolean, baseName: String?, onStar
                     Text(stringResource(if (active) R.string.open_vm else R.string.start))
                 }
             }
-            FilledTonalIconButton(onClick = { onSettings(img) }) { Icon(Icons.Rounded.Tune, stringResource(R.string.settings)) }
+            settingsButton(img)
             FilledTonalIconButton(onClick = { onRename(img) }) { Icon(Icons.Rounded.Edit, stringResource(R.string.rename)) }
             FilledTonalIconButton(onClick = { onDelete(img) }) { Icon(Icons.Rounded.Delete, stringResource(R.string.delete)) }
         }

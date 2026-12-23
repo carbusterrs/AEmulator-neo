@@ -23,6 +23,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -48,8 +49,15 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.PhoneAndroid
+import androidx.compose.material.icons.rounded.RotateLeft
+import androidx.compose.material.icons.rounded.RotateRight
+import androidx.compose.material.icons.rounded.ScreenRotation
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -76,6 +84,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -94,6 +103,8 @@ import app.aemu.neo3d.GlbModel
 import app.aemu.core.ImageStore
 import app.aemu.neo3d.Neo3dAssignmentSource
 import app.aemu.neo3d.Neo3dAssignments
+import app.aemu.neo3d.Neo3dFacing
+import app.aemu.neo3d.Neo3dFacings
 import app.aemu.neo3d.Neo3dDeviceIdentity
 import app.aemu.neo3d.Neo3dLibrary
 import app.aemu.neo3d.Neo3dResolvedModel
@@ -135,7 +146,7 @@ internal fun LibraryNeo3D(
     var defaultId by remember { mutableStateOf(AppPrefs.neo3dModel(ctx)) }
     var assignments by remember { mutableStateOf(AppPrefs.neo3dAssignments(ctx)) }
     var currentId by remember { mutableStateOf<String?>(null) }
-    var deleteModel by remember { mutableStateOf<Neo3dModelInfo?>(null) }
+    var facings by remember { mutableStateOf(AppPrefs.neo3dFacings(ctx)) }
 
     val resolved = remember(models, assignments, defaultId, images) {
         images.associate { img ->
@@ -145,31 +156,6 @@ internal fun LibraryNeo3D(
     val current = images.firstOrNull { it.id == currentId } ?: images.firstOrNull()
     val currentResolved = current?.let { resolved[it.id] }
     val defaultModel = models.firstOrNull { it.id == defaultId } ?: models.firstOrNull()
-
-    val importFailed = stringResource(R.string.neo3d_import_failed)
-    val imported = stringResource(R.string.neo3d_imported)
-    val pickModel = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        scope.launch {
-            runCatching { withContext(Dispatchers.IO) { Neo3dLibrary.import(ctx, uri) } }
-                .onSuccess { info ->
-                    // an imported model goes to the device on stage (or becomes
-                    // the library default when there is no device yet)
-                    if (current != null) {
-                        AppPrefs.setNeo3dAssignment(ctx, current.id, info.id)
-                        assignments = AppPrefs.neo3dAssignments(ctx)
-                    } else {
-                        defaultId = info.id
-                        AppPrefs.setNeo3dModel(ctx, info.id)
-                    }
-                    reload++
-                    Toast.makeText(ctx, imported, Toast.LENGTH_SHORT).show()
-                }
-                .onFailure { e ->
-                    Toast.makeText(ctx, importFailed + " " + (e.message ?: ""), Toast.LENGTH_LONG).show()
-                }
-        }
-    }
 
     // Parse every model the carousel needs off the main thread (cached per id);
     // a broken model shows an error on its page instead of pretending to render.
@@ -200,62 +186,19 @@ internal fun LibraryNeo3D(
             )
         } else {
             NeoCarousel(
-                images, activeVmId, baseNameOf, resolved, parsed,
+                images, activeVmId, baseNameOf, resolved, parsed, facings,
                 onCurrent = { currentId = it },
                 onStart, onSettings, onRename, onDelete,
+                settingsButton = { img ->
+                    DeviceContextMenuButton(img, onSettings) { reloadModels ->
+                        assignments = AppPrefs.neo3dAssignments(ctx)
+                        defaultId = AppPrefs.neo3dModel(ctx)
+                        facings = AppPrefs.neo3dFacings(ctx)
+                        if (reloadModels) reload++
+                    }
+                },
             )
         }
-        ModelPicker(
-            models = models,
-            device = current,
-            resolved = currentResolved,
-            defaultModel = defaultModel,
-            onSelectAuto = {
-                if (current != null) {
-                    AppPrefs.setNeo3dAssignment(ctx, current.id, null)
-                    assignments = AppPrefs.neo3dAssignments(ctx)
-                }
-            },
-            onSelect = { info ->
-                if (current != null) {
-                    AppPrefs.setNeo3dAssignment(ctx, current.id, info.id)
-                    assignments = AppPrefs.neo3dAssignments(ctx)
-                } else {
-                    defaultId = info.id
-                    AppPrefs.setNeo3dModel(ctx, info.id)
-                }
-            },
-            onImport = { pickModel.launch(arrayOf("*/*")) },
-            onDelete = { deleteModel = it },
-        )
-    }
-
-    deleteModel?.let { info ->
-        AlertDialog(
-            onDismissRequest = { deleteModel = null },
-            icon = { Icon(Icons.Rounded.Delete, null) },
-            title = { Text(stringResource(R.string.neo3d_delete_model, info.name)) },
-            text = { Text(stringResource(R.string.neo3d_delete_model_text)) },
-            confirmButton = {
-                Button(onClick = {
-                    scope.launch {
-                        withContext(Dispatchers.IO) { Neo3dLibrary.delete(ctx, info) }
-                        // no dangling assignments to a model that is gone
-                        AppPrefs.clearNeo3dAssignmentsFor(ctx, info.id)
-                        assignments = AppPrefs.neo3dAssignments(ctx)
-                        if (defaultId == info.id) {
-                            defaultId = ""
-                            AppPrefs.setNeo3dModel(ctx, "")
-                        }
-                        reload++
-                    }
-                    deleteModel = null
-                }) { Text(stringResource(R.string.delete)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { deleteModel = null }) { Text(stringResource(R.string.cancel)) }
-            },
-        )
     }
 }
 
@@ -266,11 +209,13 @@ private fun NeoCarousel(
     baseNameOf: (GuestImage) -> String?,
     resolved: Map<String, Neo3dResolvedModel>,
     parsed: Map<String, Result<GlbModel>>,
+    facings: Map<String, Neo3dFacing>,
     onCurrent: (String) -> Unit,
     onStart: (GuestImage, Boolean) -> Unit,
     onSettings: (GuestImage) -> Unit,
     onRename: (GuestImage) -> Unit,
     onDelete: (GuestImage) -> Unit,
+    settingsButton: @Composable (GuestImage) -> Unit,
 ) {
     val ctx = LocalContext.current
     val motion = remember { animationsOn(ctx) }
@@ -354,13 +299,14 @@ private fun NeoCarousel(
                         thumb?.asAndroidBitmap() ?: styledScreenBitmap(img)
                     }
                     val pageModel = resolved[img.id]?.model
+                    val facing = Neo3dFacings.of(facings, img.id, pageModel?.id)
                     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
                         NeoStage(
                             model = pageModel?.let { parsed[it.id]?.getOrNull() },
                             modelError = pageModel?.let { parsed[it.id]?.exceptionOrNull()?.message },
                             screen = screen,
-                            rotationY = offset * 38f + tilt.y * front + flip,
-                            rotationX = tilt.x * front,
+                            rotationY = offset * 38f + tilt.y * front + flip + facing.yawDeg,
+                            rotationX = tilt.x * front + facing.pitchDeg,
                             scale = (0.78f + 0.22f * front) * (1f + 0.25f * zoom),
                             alpha = (0.45f + 0.55f * front) * (1f - zoom * 0.6f) * rise,
                             glow = glow,
@@ -371,7 +317,7 @@ private fun NeoCarousel(
                 }
             }
             PageDots(images.size, pager.currentPage)
-            Details(current, current.id == activeVmId, baseNameOf(current), ::start, onSettings, onRename, onDelete)
+            Details(current, current.id == activeVmId, baseNameOf(current), ::start, onSettings, onRename, onDelete, settingsButton)
         }
     }
 }
@@ -472,6 +418,276 @@ private fun NeoStage(
             )
         }
     }
+}
+
+/**
+ * The device-settings button as a context menu (2026-12-23): the same device
+ * settings as before, plus "Change 3D Model" (the picker that used to sit
+ * under the Neo 3D carousel — moved here, not duplicated) and "Fix model
+ * facing". Shown in every layout, not only Neo 3D, so a model can be fixed
+ * without switching layouts first.
+ */
+@Composable
+internal fun DeviceContextMenuButton(
+    img: GuestImage,
+    onSettings: (GuestImage) -> Unit,
+    onChanged: (reloadModels: Boolean) -> Unit,
+) {
+    var menu by remember { mutableStateOf(false) }
+    var showPicker by remember { mutableStateOf(false) }
+    var showFacing by remember { mutableStateOf(false) }
+    Box {
+        FilledTonalIconButton(onClick = { menu = true }) {
+            Icon(Icons.Rounded.Tune, stringResource(R.string.device_menu))
+        }
+        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.device_settings)) },
+                leadingIcon = { Icon(Icons.Rounded.Tune, null) },
+                onClick = { menu = false; onSettings(img) },
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.neo3d_change_model)) },
+                leadingIcon = { Icon(Icons.Rounded.PhoneAndroid, null) },
+                onClick = { menu = false; showPicker = true },
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.neo3d_fix_facing)) },
+                leadingIcon = { Icon(Icons.Rounded.ScreenRotation, null) },
+                onClick = { menu = false; showFacing = true },
+            )
+        }
+    }
+    DeviceModelDialogs(
+        img = img,
+        showPicker = showPicker,
+        showFacing = showFacing,
+        onDismissPicker = { showPicker = false },
+        onDismissFacing = { showFacing = false },
+        onChanged = onChanged,
+    )
+}
+
+/**
+ * "Change 3D Model" and "Fix model facing" for one device, shared by the
+ * context menu in the carousels, the classic list and the grid cards.
+ * [onChanged] fires after any saved change; its flag asks the caller to
+ * reload the model library (import/delete).
+ */
+@Composable
+internal fun DeviceModelDialogs(
+    img: GuestImage,
+    showPicker: Boolean,
+    showFacing: Boolean,
+    onDismissPicker: () -> Unit,
+    onDismissFacing: () -> Unit,
+    onChanged: (reloadModels: Boolean) -> Unit,
+) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var reload by remember { mutableIntStateOf(0) }
+    val models = remember(reload, showPicker, showFacing) { Neo3dLibrary.all(ctx) }
+    var assignments by remember(showPicker, showFacing) {
+        mutableStateOf(AppPrefs.neo3dAssignments(ctx))
+    }
+    var defaultId by remember(showPicker, showFacing) { mutableStateOf(AppPrefs.neo3dModel(ctx)) }
+    var deleteModel by remember { mutableStateOf<Neo3dModelInfo?>(null) }
+    val resolved = remember(models, assignments, defaultId, img.id) {
+        Neo3dAssignments.resolve(models, assignments, neo3dIdentity(img), defaultId)
+    }
+    val defaultModel = models.firstOrNull { it.id == defaultId } ?: models.firstOrNull()
+
+    val importFailed = stringResource(R.string.neo3d_import_failed)
+    val imported = stringResource(R.string.neo3d_imported)
+    val pickModel = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            runCatching { withContext(Dispatchers.IO) { Neo3dLibrary.import(ctx, uri) } }
+                .onSuccess { info ->
+                    // an imported model goes to this device straight away
+                    AppPrefs.setNeo3dAssignment(ctx, img.id, info.id)
+                    assignments = AppPrefs.neo3dAssignments(ctx)
+                    reload++
+                    onChanged(true)
+                    Toast.makeText(ctx, imported, Toast.LENGTH_SHORT).show()
+                }
+                .onFailure { e ->
+                    Toast.makeText(ctx, importFailed + " " + (e.message ?: ""), Toast.LENGTH_LONG).show()
+                }
+        }
+    }
+
+    if (showPicker) {
+        AlertDialog(
+            onDismissRequest = onDismissPicker,
+            title = { Text(stringResource(R.string.neo3d_change_model)) },
+            text = {
+                ModelPicker(
+                    models = models,
+                    device = img,
+                    resolved = resolved,
+                    defaultModel = defaultModel,
+                    onSelectAuto = {
+                        AppPrefs.setNeo3dAssignment(ctx, img.id, null)
+                        assignments = AppPrefs.neo3dAssignments(ctx)
+                        onChanged(false)
+                        onDismissPicker()
+                    },
+                    onSelect = { info ->
+                        AppPrefs.setNeo3dAssignment(ctx, img.id, info.id)
+                        assignments = AppPrefs.neo3dAssignments(ctx)
+                        onChanged(false)
+                        onDismissPicker()
+                    },
+                    onImport = { pickModel.launch(arrayOf("*/*")) },
+                    onDelete = { deleteModel = it },
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = onDismissPicker) { Text(stringResource(R.string.close)) }
+            },
+        )
+    }
+
+    if (showFacing) {
+        FixModelFacingDialog(
+            img = img,
+            modelInfo = resolved.model,
+            onDismiss = onDismissFacing,
+            onSaved = {
+                onChanged(false)
+                onDismissFacing()
+            },
+        )
+    }
+
+    deleteModel?.let { info ->
+        AlertDialog(
+            onDismissRequest = { deleteModel = null },
+            icon = { Icon(Icons.Rounded.Delete, null) },
+            title = { Text(stringResource(R.string.neo3d_delete_model, info.name)) },
+            text = { Text(stringResource(R.string.neo3d_delete_model_text)) },
+            confirmButton = {
+                Button(onClick = {
+                    scope.launch {
+                        withContext(Dispatchers.IO) { Neo3dLibrary.delete(ctx, info) }
+                        // no dangling assignments or facing corrections
+                        AppPrefs.clearNeo3dAssignmentsFor(ctx, info.id)
+                        AppPrefs.clearNeo3dFacingsFor(ctx, info.id)
+                        assignments = AppPrefs.neo3dAssignments(ctx)
+                        if (defaultId == info.id) {
+                            defaultId = ""
+                            AppPrefs.setNeo3dModel(ctx, "")
+                        }
+                        reload++
+                        onChanged(true)
+                    }
+                    deleteModel = null
+                }) { Text(stringResource(R.string.delete)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { deleteModel = null }) { Text(stringResource(R.string.cancel)) }
+            },
+        )
+    }
+}
+
+/**
+ * "Fix model facing": drag to rotate this device's model until it faces the
+ * viewer, then confirm or cancel. The correction is saved per device+model
+ * (see Neo3dFacings); cancelling discards the draft and saves nothing.
+ */
+@Composable
+private fun FixModelFacingDialog(
+    img: GuestImage,
+    modelInfo: Neo3dModelInfo?,
+    onDismiss: () -> Unit,
+    onSaved: () -> Unit,
+) {
+    val ctx = LocalContext.current
+    val saved = remember(img.id, modelInfo?.id) {
+        Neo3dFacings.of(AppPrefs.neo3dFacings(ctx), img.id, modelInfo?.id)
+    }
+    var draft by remember(img.id, modelInfo?.id) { mutableStateOf(saved) }
+    val parsed by produceState<Result<GlbModel>?>(null, modelInfo?.id) {
+        value = modelInfo?.let { info ->
+            withContext(Dispatchers.IO) { runCatching { Neo3dModelCache.get(ctx, info) } }
+        }
+    }
+    val screen = remember(img.id) { styledScreenBitmap(img) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.neo3d_fix_facing)) },
+        text = {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    stringResource(R.string.neo3d_fix_facing_hint, img.name),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Box(
+                    Modifier.pointerInput(img.id, modelInfo?.id) {
+                        detectDragGestures { change, drag ->
+                            change.consume()
+                            draft = Neo3dFacing(
+                                yawDeg = draft.yawDeg + drag.x * 0.4f,
+                                pitchDeg = (draft.pitchDeg + drag.y * 0.4f).coerceIn(-90f, 90f),
+                            ).normalized()
+                        }
+                    },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    NeoStage(
+                        model = parsed?.getOrNull(),
+                        modelError = parsed?.exceptionOrNull()?.message,
+                        screen = screen,
+                        rotationY = draft.yawDeg,
+                        rotationX = draft.pitchDeg,
+                        scale = 1f, alpha = 1f,
+                        glow = MaterialTheme.colorScheme.primary,
+                        widthDp = 230.dp,
+                        onTap = null,
+                    )
+                }
+                Text(
+                    stringResource(
+                        R.string.neo3d_facing_degrees,
+                        draft.yawDeg.toInt(), draft.pitchDeg.toInt(),
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(top = 8.dp),
+                ) {
+                    FilledTonalIconButton(onClick = {
+                        draft = draft.copy(yawDeg = draft.yawDeg - 90f).normalized()
+                    }) { Icon(Icons.Rounded.RotateLeft, stringResource(R.string.neo3d_rotate_left)) }
+                    FilledTonalIconButton(onClick = {
+                        draft = draft.copy(yawDeg = draft.yawDeg + 90f).normalized()
+                    }) { Icon(Icons.Rounded.RotateRight, stringResource(R.string.neo3d_rotate_right)) }
+                    TextButton(onClick = { draft = Neo3dFacing() }) {
+                        Text(stringResource(R.string.neo3d_facing_reset))
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                enabled = modelInfo != null,
+                onClick = {
+                    modelInfo?.let { AppPrefs.setNeo3dFacing(ctx, img.id, it.id, draft) }
+                    onSaved()
+                },
+            ) { Text(stringResource(R.string.save)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+        },
+    )
 }
 
 /**
@@ -768,6 +984,7 @@ internal fun Neo3dModelLibraryDialog(onDismiss: () -> Unit) {
                     scope.launch {
                         withContext(Dispatchers.IO) { Neo3dLibrary.delete(ctx, info) }
                         AppPrefs.clearNeo3dAssignmentsFor(ctx, info.id)
+                        AppPrefs.clearNeo3dFacingsFor(ctx, info.id)
                         assignments = AppPrefs.neo3dAssignments(ctx)
                         if (AppPrefs.neo3dModel(ctx) == info.id) AppPrefs.setNeo3dModel(ctx, "")
                         reload++
