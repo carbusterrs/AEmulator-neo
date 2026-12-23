@@ -4,7 +4,7 @@ name: Build signed APK
 # installs over the installed release without uninstalling. The keystore
 # and its passwords live only in the repository secrets
 # (KEYSTORE_BASE64, STORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD); see
-# docs/releasing.md. Run it manually and pick the branch to build.a
+# docs/releasing.md. Run it manually and pick the branch to build.
 on:
   workflow_dispatch:
 
@@ -42,7 +42,9 @@ jobs:
           } > keystore.properties
 
       - name: Build signed APK
-        run: ./gradlew :app:assembleDebug --stacktrace
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:assembleDebug --stacktrace
 
       - name: Remove signing material
         if: always()
