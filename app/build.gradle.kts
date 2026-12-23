@@ -154,6 +154,8 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
+    // AR desk ("Telefon na biurku AR"); optional at runtime, see ArDeskActivity
+    implementation("com.google.ar:core:1.46.0")
     implementation("org.tukaani:xz:1.10")
     implementation("org.apache.commons:commons-compress:1.28.0")
     implementation("com.github.junrar:junrar:8.1.1")

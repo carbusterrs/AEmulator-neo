@@ -220,6 +220,33 @@ object AppPrefs {
             .apply()
     }
 
+    /**
+     * Neo 3D "Ustaw obszar ekranu": hand-set screen areas, one per
+     * device+model pair, as JSON. See Neo3dScreenAreas for the keying rules.
+     */
+    fun neo3dScreenAreas(ctx: Context): Map<String, app.aemu.neo3d.Neo3dScreenArea> =
+        app.aemu.neo3d.Neo3dScreenAreas.decode(sp(ctx).getString("neo3d_screen_areas", "") ?: "")
+
+    fun setNeo3dScreenArea(
+        ctx: Context,
+        deviceId: String,
+        modelId: String,
+        area: app.aemu.neo3d.Neo3dScreenArea?,
+    ) {
+        val next = app.aemu.neo3d.Neo3dScreenAreas.with(neo3dScreenAreas(ctx), deviceId, modelId, area)
+        sp(ctx).edit()
+            .putString("neo3d_screen_areas", app.aemu.neo3d.Neo3dScreenAreas.encode(next))
+            .apply()
+    }
+
+    /** Forgets screen areas for a model that left the library. */
+    fun clearNeo3dScreenAreasFor(ctx: Context, modelId: String) {
+        val next = app.aemu.neo3d.Neo3dScreenAreas.withoutModel(neo3dScreenAreas(ctx), modelId)
+        sp(ctx).edit()
+            .putString("neo3d_screen_areas", app.aemu.neo3d.Neo3dScreenAreas.encode(next))
+            .apply()
+    }
+
     fun lastUpdateCheck(ctx: Context): Long = sp(ctx).getLong("last_update_check", 0L)
     fun setLastUpdateCheck(ctx: Context, v: Long) = sp(ctx).edit().putLong("last_update_check", v).apply()
 
