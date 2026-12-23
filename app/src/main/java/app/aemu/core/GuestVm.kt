@@ -4,6 +4,8 @@
 package app.aemu.core
 
 import app.aemu.R
+import app.aemu.benchmark.BenchmarkStore
+import app.aemu.benchmark.BootResult
 import android.content.Context
 import android.os.Process as AProcess
 import android.os.SystemClock
@@ -2201,11 +2203,25 @@ class GuestVm(val ctx: Context, val img: GuestImage, val lowPowerBoot: Boolean =
         }, "fb0-watch").apply { isDaemon = true; start() }
     }
 
+    /** Historical benchmark: record this completed boot next to the existing boot statistics. */
+    private fun recordBenchmark() {
+        if (recoveryMode || lowPowerBoot || bootDoneAt <= bootAt) return
+        runCatching {
+            BenchmarkStore.record(ctx, BootResult(
+                deviceId = img.id, deviceName = img.name, androidRelease = img.release, api = img.api,
+                timestampMs = bootDoneAt, bootMs = bootDoneAt - bootAt,
+                screenMs = if (screenUpAt > bootAt) screenUpAt - bootAt else 0,
+                hostModel = BenchmarkStore.hostModel(), firstBoot = img.bootCount == 0,
+            ))
+        }.onFailure { log("benchmark: could not save: ${it.message}") }
+    }
+
     private fun afterBoot() {
         val r = guestRunner
         if (LegacyFirmware.isPreRelease(img.release)) {   // no sh, no svc, no settings database, no wizard on a pre-1.0 build: only the statistics
             runCatching {
                 ImageStore.update(ctx, img.id) { it.copy(lastBootMs = bootDoneAt - bootAt, bootCount = it.bootCount + 1) }
+            recordBenchmark()
             }.onFailure { log("boot statistics: could not save: ${it.message}") }
             return
         }
@@ -2227,6 +2243,7 @@ class GuestVm(val ctx: Context, val img: GuestImage, val lowPowerBoot: Boolean =
         if (img.api >= 24) runCatching { enableHome() }.onFailure { log("home screen check failed: $it") }
         runCatching {
             ImageStore.update(ctx, img.id) { it.copy(lastBootMs = bootDoneAt - bootAt, bootCount = it.bootCount + 1) }
+            recordBenchmark()
         }.onFailure { log("boot statistics: could not save: ${it.message}") }
     }
 

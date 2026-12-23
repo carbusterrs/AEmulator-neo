@@ -55,6 +55,7 @@ import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.AlertDialog
@@ -272,6 +273,10 @@ fun Library(model: LibraryModel) {
                     // Firmware artifacts, 2026-12-23: in the top bar, as the user asked.
                     IconButton(onClick = { ctx.startActivity(Intent(ctx, ArtifactsActivity::class.java)) }) {
                         Icon(Icons.Rounded.Diamond, stringResource(R.string.art_title))
+                    }
+                    // Historical benchmark, 2026-12-23: next to the artifacts.
+                    IconButton(onClick = { ctx.startActivity(Intent(ctx, BenchmarkActivity::class.java)) }) {
+                        Icon(Icons.Rounded.Speed, stringResource(R.string.bench_title))
                     }
                     IconButton(onClick = { help = true }) { Icon(Icons.Rounded.Info, stringResource(R.string.help)) }
                     IconButton(onClick = { ctx.startActivity(Intent(ctx, AppSettingsActivity::class.java)) }) { Icon(Icons.Rounded.Settings, stringResource(R.string.settings)) } },

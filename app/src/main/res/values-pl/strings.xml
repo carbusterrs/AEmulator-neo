@@ -533,4 +533,18 @@
     <string name="import_downloading_progress">Pobieranie pliku firmware: %1$s z %2$s</string>
     <string name="web_reload">Odśwież stronę</string>
     <string name="web_download_unsupported">To pobieranie jest generowane wewnątrz strony i nie może zostać zaimportowane automatycznie.</string>
+    <string name="bench_title">Benchmark historyczny</string>
+    <string name="bench_empty_title">Brak wyników</string>
+    <string name="bench_empty">Uruchom urządzenie, a jego prawdziwy czas bootu zapisze się tutaj. Uruchom je kilka razy, żeby zobaczyć powtarzalność, i porównaj swoje urządzenia.</string>
+    <string name="bench_host_note">Pomiar na tym telefonie (%1$s). Czasy bootu zależą od hosta, więc porównuj wyniki z tego samego telefonu.</string>
+    <string name="bench_compare">Najszybszy boot każdego urządzenia</string>
+    <string name="bench_device_sub">Android %1$s (API %2$d) · uruchomień: %3$d</string>
+    <string name="bench_best">Najlepszy</string>
+    <string name="bench_average">Średni</string>
+    <string name="bench_last">Ostatni</string>
+    <string name="bench_screen">ekran %1$s</string>
+    <string name="bench_first_boot">pierwszy boot</string>
+    <string name="bench_clear_all">Wyczyść całą historię</string>
+    <string name="bench_clear_device">Wyczyść historię: %1$s</string>
+    <string name="bench_clear_confirm">Zapisane czasy bootu zostaną usunięte. Same urządzenia nie zostaną ruszone.</string>
 </resources>
