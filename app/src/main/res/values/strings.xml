@@ -534,6 +534,7 @@
     <string name="add_service_samfw">SamFW</string>
     <string name="add_service_samsony">SamSony</string>
     <string name="add_service_needrom">NeedROM</string>
+    <string name="add_service_mifirm">MiFirm</string>
     <string name="import_downloading">Downloading firmware file</string>
     <string name="import_downloading_progress">Downloading firmware file: %1$s of %2$s</string>
     <string name="web_reload">Reload page</string>

@@ -136,6 +136,26 @@
         "s908b"
       ],
       "credit": "DatSketch, CC-BY-NC-4.0, https://sketchfab.com/3d-models/samsung-galaxy-s22-ultra-a95eec5181a24bcd8a8452df50b29f3a"
+    },
+    {
+      "id": "sony-xperia-x10",
+      "name": "Xperia X10",
+      "manufacturer": "Sony Ericsson",
+      "file": "sony-xperia-x10.glb",
+      "recognize": [
+        "xperia x10",
+        "es209ra",
+        "x10i",
+        "x10a"
+      ],
+      "exclude": [
+        "xperia x10 mini",
+        "xperia x10 mini pro",
+        "xperia x10 pro",
+        "robyn",
+        "mimmi"
+      ],
+      "credit": "Supplied by the project owner, 2026-12-23; the GLB carries no author or licence metadata"
     }
   ]
 }

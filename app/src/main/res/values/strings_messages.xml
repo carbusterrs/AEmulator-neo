@@ -139,6 +139,7 @@
     <string name="imp_ofp_zip_produced_no_files">OFP ZIP produced no files</string>
     <string name="imp_zip_without_random_access">zip without random access</string>
     <string name="imp_z_without_random_access">7z without random access</string>
+    <string name="imp_no_firmware_files">no firmware files in this package (only text files such as info.txt)</string>
     <string name="imp_unknown_file_format">unknown file format \"%1$s\"</string>
     <string name="imp_compressed_file_is_empty">compressed file is empty: %1$s</string>
     <string name="imp_has_no_system_partition_not_a">\"%1$s\" has no system partition (not a full Acer firmware package?)</string>

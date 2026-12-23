@@ -50,6 +50,8 @@ class Neo3dRecognitionTest {
         assertEquals("mi-8-lite", recognisedId(device("platina", "Xiaomi", "platina")))
         assertEquals("galaxy-s22-ultra", recognisedId(device("Samsung SM-S908B", "Samsung", "SM-S908B")))
         assertEquals("galaxy-s22-ultra", recognisedId(device("Galaxy S22 Ultra", "samsung", "b0q")))
+        assertEquals("sony-xperia-x10", recognisedId(device("Sony Ericsson Xperia X10", "Sony Ericsson", "X10i")))
+        assertEquals("sony-xperia-x10", recognisedId(device("es209ra", "Sony Ericsson", "es209ra")))
     }
 
     @Test fun doesNotClaimNeighbours() {
@@ -64,6 +66,8 @@ class Neo3dRecognitionTest {
         assertNull(recognisedId(device("Xiaomi Mi 8", "Xiaomi", "Mi 8")))
         assertNull(recognisedId(device("Galaxy S22", "Samsung", "SM-S901B")))
         assertNull(recognisedId(device("Galaxy S23 Ultra", "Samsung", "SM-S918B")))
+        assertNull(recognisedId(device("Xperia X10 mini", "Sony Ericsson", "E10i")))
+        assertNull(recognisedId(device("Xperia X10 mini pro", "Sony Ericsson", "U20i")))
         assertNull(recognisedId(device("HTC One", "HTC", "HTC One")))
     }
 

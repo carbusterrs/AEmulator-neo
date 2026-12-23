@@ -125,3 +125,8 @@ publishing notices or hashes does not remedy missing required source.
   Per-model author/licence/source URLs are in the `credit` fields of
   `app/src/main/models3d/models.json`. These model files are not covered by
   the project's GPL-3.0 licence; they keep their own CC licences.
+- **2026-12-23**: bundled Sony Ericsson Xperia X10 model
+  (`sony-xperia-x10.glb`) supplied by the project owner. The file carries no
+  author or licence metadata (generator: THREE.GLTFExporter); it is not
+  covered by the project's GPL-3.0 licence. See the `credit` field in
+  `app/src/main/models3d/models.json`.

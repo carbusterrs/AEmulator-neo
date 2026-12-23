@@ -155,6 +155,14 @@ class Importer(
         src.read(0, head); head.flip()
         val h = ByteArray(head.remaining()).also { head.get(it) }
         if (h.size < 2) throw LocalizedIOException("empty or truncated firmware file", R.string.imp_empty_or_truncated_firmware_file)
+        // plain-text sidecars (info.txt / readme.txt from SamSony and friends) describe the
+        // firmware, they are not firmware: skip them wherever a package is searched, so they
+        // can never abort the import of the real files next to them
+        if (FirmwareTextFiles.isTextFile(name)) {
+            if (depth == 0) throw LocalizedIOException("no firmware files in this package (only text files such as info.txt)", R.string.imp_no_firmware_files)
+            log("skipped $name: text sidecar, not firmware")
+            return
+        }
         // Odin's own "Orion.ops" (a ~100 byte settings file shipped next to Odin Multi Downloader) is not an OPPO .ops firmware
         if (depth > 0 && name.endsWith(".ops", true) && src.size < 0x200) { log("skipped $name: too small to be an OPS firmware container"); return }
         // a bare ramdisk (ramdisk.img of an SDK emulator package, initrd.gz, ramdisk.cpio): no boot image around it, so the
@@ -761,6 +769,8 @@ class Importer(
 
     private fun importZipEntries(zip: ZipFile, name: String, depth: Int) {
         val entries = zip.entries.toList()
+        if (depth == 0 && FirmwareTextFiles.onlyTextFiles(entries.filter { !it.isDirectory }.map { it.name }))
+            throw LocalizedIOException("no firmware files in this package (only text files such as info.txt)", R.string.imp_no_firmware_files)
         val total = entries.sumOf { maxOf(0L, it.size) }.coerceAtLeast(1)
         var done = 0L
         // product / system_ext / odm ...: imported after the system image (see importExtra)
@@ -796,6 +806,11 @@ class Importer(
             val bare = PartitionNames.bareOk(n, e.size) && !e.isUnixSymlink
             when {
                 n.contains("__MACOSX/") || base.startsWith("._") -> {}
+                // text sidecar next to the firmware (info.txt): ignored, the real
+                // files in the same package import as usual; a .txt inside a system
+                // folder dump is part of the dump and is copied with it below
+                FirmwareTextFiles.isTextFile(base) && systemRel(sysRoot, n) == null && !rawDump ->
+                    log("skipped $base: text sidecar, not firmware")
                 rawDump -> {
                     val rel = "system/" + n.trimStart('/')
                     when {
@@ -1013,6 +1028,8 @@ class Importer(
         // its signature from the current position, hence "Bad 7z signature" on a perfectly good archive
         ch.position(0)
         SevenZFile.builder().setSeekableByteChannel(ch).get().use { z ->
+            if (depth == 0 && FirmwareTextFiles.onlyTextFiles(z.entries.filter { !it.isDirectory }.map { it.name }))
+                throw LocalizedIOException("no firmware files in this package (only text files such as info.txt)", R.string.imp_no_firmware_files)
             val sysRoot = findSystemRoot(z.entries.map { it.name.replace('\\', '/').trimStart('/') })
             val nested = ArrayList<Pair<File, String>>()
             val vdat = LinkedHashMap<String, MutableMap<String, File>>()
@@ -1039,6 +1056,9 @@ class Importer(
                 }
                 when {
                     n.contains("__MACOSX/") || base.startsWith("._") -> drain(entryStream)
+                    FirmwareTextFiles.isTextFile(base) && systemRel(sysRoot, n) == null -> {
+                        log("skipped $base: text sidecar, not firmware"); drain(entryStream)
+                    }
                     // Sony .sin / .ftf: handled by name once the archive is read (see importSin)
                     isSonyName(base) && e.size > 0 -> nested.add(spill(entryStream, base) to "archive")
                     systemRel(sysRoot, n) != null -> {
@@ -1451,6 +1471,8 @@ class Importer(
     private fun importRar(file: File, name: String, depth: Int) {
         if (depth > 8) throw LocalizedIOException("nested archive depth exceeded", R.string.imp_nested_archive_depth_exceeded)
         RarArchive(file).use { rar ->
+            if (depth == 0 && FirmwareTextFiles.onlyTextFiles(rar.fileHeaders.filter { !it.isDirectory }.map { it.fileName ?: "" }))
+                throw LocalizedIOException("no firmware files in this package (only text files such as info.txt)", R.string.imp_no_firmware_files)
             val sysRoot = findSystemRoot(rar.fileHeaders.map { (it.fileName ?: "").replace('\\', '/').trimStart('/') })
             val pending = ArrayList<Pair<File, String>>()
             val vdat = LinkedHashMap<String, MutableMap<String, File>>()
@@ -1728,6 +1750,8 @@ class Importer(
     private fun importTarStream(s: InputStream, name: String, depth: Int, under: RandomSource? = null) {
         val tar = TarArchiveInputStream(s, "UTF-8")
         var fullRoot: Boolean? = null
+        var sawTextFile = false
+        var sawOtherFile = false
         while (true) {
             if (cancelled) throw IOException("cancelled")
             val e: TarArchiveEntry = tar.nextEntry ?: break
@@ -1738,9 +1762,16 @@ class Importer(
             // a bare partition name ("vendor", "boot", "product" ...) counts only for a regular, sizeable file: in a rootfs tree
             // it is far more often a directory or a symlink
             val bare = e.isFile && !e.isSymbolicLink && !e.isLink && PartitionNames.bareOk(n, e.size)
+            if (e.isFile) {
+                if (FirmwareTextFiles.isTextFile(base) && !inSystemDump(n)) sawTextFile = true else sawOtherFile = true
+            }
             // дерево rootfs целиком (system/, data/, dev/, …)
             if (fullRoot == null && ((n == "system" && !e.isFile) || n.startsWith("system/") || n.startsWith("init.rc") || n.startsWith("default.prop"))) fullRoot = true
             when {
+                // text sidecar next to the firmware (info.txt): ignored; inside a
+                // system dump it is part of the dump and copied with it below
+                FirmwareTextFiles.isTextFile(base) && e.isFile && !inSystemDump(n) ->
+                    log("skipped $base: text sidecar, not firmware")
                 isSonyName(base) && e.isFile && e.size > 0 -> importSonyFile(spill(tar.nonClosing(), base), depth)
                 base.equals("system.yaffs2.img", true) && e.isFile -> {
                     val t = spill(tar.nonClosing(), base)
@@ -1827,6 +1858,8 @@ class Importer(
             }
             if (files % 200 == 0) onProgress(lt(R.string.imp_extracting, base), -1f)
         }
+        if (depth == 0 && sawTextFile && !sawOtherFile)
+            throw LocalizedIOException("no firmware files in this package (only text files such as info.txt)", R.string.imp_no_firmware_files)
     }
 
     private fun InputStream.nonClosing(): InputStream = object : java.io.FilterInputStream(this) { override fun close() {} }

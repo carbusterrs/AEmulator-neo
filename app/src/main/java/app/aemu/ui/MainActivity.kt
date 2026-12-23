@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ModalBottomSheet
@@ -62,7 +63,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -278,14 +278,6 @@ fun Library(model: LibraryModel) {
                 scrollBehavior = scroll,
             )
         },
-        floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = { addMenu = true },
-                icon = { Icon(Icons.Rounded.Add, null) },
-                text = { Text(stringResource(R.string.add_firmware)) },
-                expanded = images.isEmpty() || !scroll.state.collapsedFraction.let { it > 0.5f },
-            )
-        },
     ) { pad ->
         if (newHome) {
             val full: androidx.compose.foundation.lazy.grid.LazyGridItemSpanScope.() -> androidx.compose.foundation.lazy.grid.GridItemSpan =
@@ -392,6 +384,23 @@ fun Library(model: LibraryModel) {
     }
     // December only: snow over the home screen, never blocking touch.
     DecemberSnowfall(Modifier.fillMaxSize())
+    // "Add firmware" FAB menu floats over the home screen; the tap layer behind it
+    // is fully transparent, so the app stays visible while the menu is open.
+    androidx.activity.compose.BackHandler(addMenu) { addMenu = false }
+    if (addMenu) Box(Modifier.fillMaxSize().clickable(
+        interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+        indication = null,
+    ) { addMenu = false })
+    AddFirmwareFabMenu(
+        expanded = addMenu,
+        onExpandedChange = { addMenu = it },
+        canClone = images.isNotEmpty(),
+        onFromFile = { pick.launch(arrayOf("*/*")) },
+        onClone = { library = true },
+        modifier = Modifier.align(Alignment.BottomEnd)
+            .navigationBarsPadding()
+            .padding(end = 16.dp, bottom = 16.dp),
+    )
     }
 
     settingsFor?.let { img ->
@@ -433,12 +442,6 @@ fun Library(model: LibraryModel) {
         )
     }
     if (help) HelpDialog(onDismiss = { help = false })
-    if (addMenu) AddFirmwareMenu(
-        canClone = images.isNotEmpty(),
-        onDismiss = { addMenu = false },
-        onFromFile = { addMenu = false; pick.launch(arrayOf("*/*")) },
-        onClone = { addMenu = false; library = true },
-    )
     if (library) LibrarySheet(images.filter { it.baseId.isEmpty() }, onDismiss = { library = false },
         onImportFile = { library = false; pick.launch(arrayOf("*/*")) },
         onImportFolder = { f -> library = false; model.import(android.net.Uri.fromFile(f)) },
