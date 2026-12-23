@@ -139,6 +139,7 @@
     <string name="imp_ofp_zip_produced_no_files">z OFP ZIP nie uzyskano żadnych plików</string>
     <string name="imp_zip_without_random_access">ZIP bez swobodnego dostępu</string>
     <string name="imp_z_without_random_access">7z bez swobodnego dostępu</string>
+    <string name="imp_no_firmware_files">w tej paczce nie ma plików firmware (tylko pliki tekstowe, np. info.txt)</string>
     <string name="imp_unknown_file_format">nieznany format pliku „%1$s”</string>
     <string name="imp_compressed_file_is_empty">plik skompresowany jest pusty: %1$s</string>
     <string name="imp_has_no_system_partition_not_a">„%1$s” nie ma partycji systemowej (to nie jest pełny pakiet oprogramowania Acer?)</string>

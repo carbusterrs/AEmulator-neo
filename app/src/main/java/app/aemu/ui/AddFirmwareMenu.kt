@@ -1,49 +1,46 @@
-/* "Add firmware" menu + firmware service shortcuts, 2026-12-23. GPL-3.0; see NOTICE.md. */
+/* "Add firmware" FAB menu + firmware service shortcuts, 2026-12-23. GPL-3.0; see NOTICE.md. */
 package app.aemu.ui
 
 import android.content.Intent
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.FileOpen
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material3.FloatingActionButtonMenu
+import androidx.compose.material3.FloatingActionButtonMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.ToggleFloatingActionButton
+import androidx.compose.material3.ToggleFloatingActionButtonDefaults.animateIcon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import app.aemu.R
 
 /** A firmware service reachable from the "Add firmware" menu, opened in the in-app WebView. */
@@ -52,112 +49,75 @@ enum class FirmwareService(val titleRes: Int, val url: String) {
     SAMFW(R.string.add_service_samfw, "https://samfw.com/"),
     SAMSONY(R.string.add_service_samsony, "https://samsony.net/en/firmwares"),
     NEEDROM(R.string.add_service_needrom, "https://needrom.com/"),
+    MIFIRM(R.string.add_service_mifirm, "https://mifirm.net/"),
 }
 
 /**
- * The rebuilt "Add firmware" menu, after the user's reference: a dark screen with the
- * choices as a column of large pills on the right and a round close button below.
- * No descriptions under the buttons — icon and label only, Material 3 Expressive.
+ * The "Add firmware" Material 3 Expressive FAB menu (expandable / speed-dial FAB).
+ * It floats over the home screen with no scrim or panel behind it, so the app
+ * stays visible while the menu is open. Icon and label only, no descriptions.
  */
 @Composable
-fun AddFirmwareMenu(
+fun AddFirmwareFabMenu(
+    expanded: Boolean,
+    onExpandedChange: (Boolean) -> Unit,
     canClone: Boolean,
-    onDismiss: () -> Unit,
     onFromFile: () -> Unit,
     onClone: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val ctx = LocalContext.current
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(color = MaterialTheme.colorScheme.surfaceContainerLowest, modifier = Modifier.fillMaxSize()) {
-            Row(Modifier.fillMaxSize().padding(24.dp)) {
-                // Left: title and the list of what is on offer (icon + name, like the reference).
-                Column(
-                    Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.Center,
-                ) {
-                    Text(stringResource(R.string.add_firmware),
-                        style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(28.dp))
-                    MenuListRow(stringResource(R.string.add_from_file)) { PillIconVector(Icons.Rounded.FileOpen) }
-                    MenuListRow(stringResource(R.string.add_clone)) { PillIconVector(Icons.Rounded.ContentCopy) }
-                    for (service in FirmwareService.entries) {
-                        MenuListRow(stringResource(service.titleRes)) { ServiceIcon(service) }
-                    }
+    FloatingActionButtonMenu(
+        expanded = expanded,
+        modifier = modifier,
+        button = {
+            ToggleFloatingActionButton(
+                checked = expanded,
+                onCheckedChange = onExpandedChange,
+            ) {
+                val imageVector by remember {
+                    derivedStateOf { if (checkedProgress > 0.5f) Icons.Rounded.Close else Icons.Rounded.Add }
                 }
-                Spacer(Modifier.width(16.dp))
-                // Right: the big pills, then the round close button under them.
-                Column(
-                    Modifier.width(208.dp).fillMaxHeight().verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.Center,
-                    horizontalAlignment = Alignment.End,
-                ) {
-                    AddPill(stringResource(R.string.add_from_file), onFromFile) { PillIconVector(Icons.Rounded.FileOpen) }
-                    Spacer(Modifier.height(12.dp))
-                    AddPill(stringResource(R.string.add_clone), onClone, enabled = canClone) { PillIconVector(Icons.Rounded.ContentCopy) }
-                    for (service in FirmwareService.entries) {
-                        Spacer(Modifier.height(12.dp))
-                        AddPill(stringResource(service.titleRes), {
-                            ctx.startActivity(Intent(ctx, FirmwareWebActivity::class.java)
-                                .putExtra(FirmwareWebActivity.EXTRA_SERVICE, service.name))
-                            onDismiss()
-                        }) { ServiceIcon(service) }
-                    }
-                    Spacer(Modifier.height(28.dp))
-                    Surface(
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.primaryContainer,
-                        modifier = Modifier.size(64.dp).clip(CircleShape).clickable(onClick = onDismiss),
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(Icons.Rounded.Close, stringResource(R.string.close),
-                                tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(30.dp))
-                        }
-                    }
-                }
+                Icon(
+                    imageVector,
+                    contentDescription = stringResource(R.string.add_firmware),
+                    modifier = Modifier.animateIcon({ checkedProgress }),
+                )
             }
+        },
+    ) {
+        FloatingActionButtonMenuItem(
+            onClick = { onExpandedChange(false); onFromFile() },
+            text = { Text(stringResource(R.string.add_from_file)) },
+            icon = { Icon(Icons.Rounded.FileOpen, null) },
+        )
+        FloatingActionButtonMenuItem(
+            onClick = { if (canClone) { onExpandedChange(false); onClone() } },
+            text = { Text(stringResource(R.string.add_clone)) },
+            icon = { Icon(Icons.Rounded.ContentCopy, null) },
+            modifier = Modifier.alpha(if (canClone) 1f else 0.4f),
+        )
+        for (service in FirmwareService.entries) {
+            FloatingActionButtonMenuItem(
+                onClick = {
+                    onExpandedChange(false)
+                    ctx.startActivity(
+                        Intent(ctx, FirmwareWebActivity::class.java)
+                            .putExtra(FirmwareWebActivity.EXTRA_SERVICE, service.name)
+                    )
+                },
+                text = { Text(stringResource(service.titleRes)) },
+                icon = { ServiceIcon(service) },
+            )
         }
     }
-}
-
-@Composable
-private fun MenuListRow(text: String, icon: @Composable () -> Unit) {
-    Row(
-        Modifier.padding(bottom = 22.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) { icon() }
-        Spacer(Modifier.width(14.dp))
-        Text(text, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, maxLines = 1)
-    }
-}
-
-@Composable
-private fun AddPill(label: String, onClick: () -> Unit, enabled: Boolean = true, icon: @Composable () -> Unit) {
-    Surface(
-        shape = RoundedCornerShape(50),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        modifier = Modifier.fillMaxWidth().height(64.dp)
-            .alpha(if (enabled) 1f else 0.4f)
-            .clip(RoundedCornerShape(50))
-            .clickable(enabled = enabled, onClick = onClick),
-    ) {
-        Row(Modifier.padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-            icon()
-            Spacer(Modifier.width(12.dp))
-            Text(label, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1)
-        }
-    }
-}
-
-@Composable
-private fun PillIconVector(vector: ImageVector) {
-    Icon(vector, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(28.dp))
 }
 
 /**
  * Service icons drawn in the app's own style, inspired by each service's logo
  * (the original logo files are not shipped): æ for the forum, a gear for SamFW,
- * a silver disc for SamSony, an NR monogram for NeedROM.
+ * a silver disc for SamSony, an NR monogram for NeedROM and an orange mascot
+ * face for MiFirm.
  */
 @Composable
 fun ServiceIcon(service: FirmwareService) {
@@ -188,6 +148,60 @@ fun ServiceIcon(service: FirmwareService) {
                 Text("N", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color.White)
                 Text("R", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color(0xFFF5A800))
             }
+        }
+        FirmwareService.MIFIRM -> MiFirmIcon()
+    }
+}
+
+/** Orange tile with a white mascot face (ears, star, glasses, scarf), after the MiFirm reference. */
+@Composable
+private fun MiFirmIcon() {
+    val orange = Color(0xFFFF6900)
+    Box(
+        Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).background(orange),
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(Modifier.size(30.dp)) {
+            val w = size.width
+            val h = size.height
+            // ears
+            drawOval(Color.White, topLeft = Offset(w * 0.04f, h * 0.02f), size = Size(w * 0.26f, h * 0.34f))
+            drawOval(Color.White, topLeft = Offset(w * 0.70f, h * 0.02f), size = Size(w * 0.26f, h * 0.34f))
+            // head
+            drawOval(Color.White, topLeft = Offset(w * 0.08f, h * 0.14f), size = Size(w * 0.84f, h * 0.68f))
+            // star on the forehead
+            val cx = w * 0.5f
+            val cy = h * 0.34f
+            val r = w * 0.09f
+            val star = Path()
+            for (i in 0 until 10) {
+                val angle = -Math.PI / 2 + i * Math.PI / 5
+                val rad = if (i % 2 == 0) r else r * 0.45f
+                val x = cx + (rad * kotlin.math.cos(angle)).toFloat()
+                val y = cy + (rad * kotlin.math.sin(angle)).toFloat()
+                if (i == 0) star.moveTo(x, y) else star.lineTo(x, y)
+            }
+            star.close()
+            drawPath(star, orange)
+            // glasses
+            drawArc(orange, startAngle = 0f, sweepAngle = 180f, useCenter = false,
+                topLeft = Offset(w * 0.16f, h * 0.42f), size = Size(w * 0.30f, h * 0.30f),
+                style = Stroke(width = w * 0.035f))
+            drawArc(orange, startAngle = 0f, sweepAngle = 180f, useCenter = false,
+                topLeft = Offset(w * 0.54f, h * 0.42f), size = Size(w * 0.30f, h * 0.30f),
+                style = Stroke(width = w * 0.035f))
+            drawLine(orange, Offset(w * 0.46f, h * 0.50f), Offset(w * 0.54f, h * 0.50f), strokeWidth = w * 0.035f)
+            // eyes
+            drawOval(orange, topLeft = Offset(w * 0.26f, h * 0.50f), size = Size(w * 0.10f, h * 0.05f))
+            drawOval(orange, topLeft = Offset(w * 0.64f, h * 0.50f), size = Size(w * 0.10f, h * 0.05f))
+            // scarf knot
+            val scarf = Path().apply {
+                moveTo(w * 0.38f, h * 0.84f)
+                lineTo(w * 0.62f, h * 0.84f)
+                lineTo(w * 0.50f, h * 0.98f)
+                close()
+            }
+            drawPath(scarf, Color.White)
         }
     }
 }
