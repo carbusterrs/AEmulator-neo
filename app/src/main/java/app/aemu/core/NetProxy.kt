@@ -8,6 +8,7 @@ import android.content.Context
  */
 class NetProxy(private val ctx: Context, private val paths: VmPaths, private val log: (String) -> Unit) {
     private var tls: TlsBridge? = null
+    private var capsule: TimeCapsuleProxy? = null
 
     fun start(): GuestRunner.NetConfig {
         val t = TlsBridge(ctx, paths, log)
@@ -16,8 +17,18 @@ class NetProxy(private val ctx: Context, private val paths: VmPaths, private val
         return GuestRunner.NetConfig(https443 = port)
     }
 
+    /** Time Capsule: the guest's HTTP (port 80) is answered from Wayback Machine snapshots near [date]. */
+    fun startTimeCapsule(date: String): GuestRunner.NetConfig {
+        val c = TimeCapsuleProxy(TimeCapsule.sanitizeDate(date), log)
+        val port = c.start()
+        capsule = c
+        return GuestRunner.NetConfig(http80 = port)
+    }
+
     fun stop() {
         tls?.stop()
         tls = null
+        capsule?.stop()
+        capsule = null
     }
 }

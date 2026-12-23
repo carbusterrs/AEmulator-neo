@@ -128,6 +128,7 @@ class GuestRunner(
             e["AEMU_GL_RETARGET"] = "0"; e["AEMU_GL_CLIENT_ARRAYS"] = "0"      // as on the 4.4 engine for 4.3+
         }
         e["AEMU64_FB"] = "${img.settings.width}x${img.settings.height}"
+        if (net.http80 > 0) e["DHD_HTTP80"] = net.http80.toString()
         // Modified for AEmulator Plus (2026-10-28): uname -r. The native engine never set QEMU_UNAME (only env() did), so the
         // guest saw the phone's own kernel even with the firmware's version imported from boot.img. A 32-bit-only Android 14
         // firmware's netd refuses a 32-bit userspace on Linux >= 6.2 ("libnetd_updatable_init: Failed: 32 bit userspace with

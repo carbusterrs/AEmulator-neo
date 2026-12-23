@@ -132,6 +132,10 @@ data class VmSettings(
      * otherwise killed over and over. A real deadlock is no longer recovered by a restart. Applies at the next full VM boot.
      */
     val disableWatchdog: Boolean = false,
+    /** Time Capsule: guest HTTP is answered from Wayback Machine snapshots near [timeCapsuleDate]; applies at the next full VM boot. */
+    val timeCapsule: Boolean = false,
+    /** Snapshot date for the Time Capsule, yyyy-MM-dd; the nearest available snapshot is used. */
+    val timeCapsuleDate: String = TimeCapsule.DEFAULT_DATE,
 ) {
     fun toJson(): JSONObject = JSONObject()
         .put("width", width).put("height", height).put("density", density)
@@ -159,6 +163,7 @@ data class VmSettings(
         .put("wifiSignal", wifiSignal).put("wifiNeighbors", wifiNeighbors)
         .put("thermalPassthrough", thermalPassthrough).put("thermalTemp", thermalTemp ?: JSONObject.NULL)
         .put("disableWatchdog", disableWatchdog)
+        .put("timeCapsule", timeCapsule).put("timeCapsuleDate", TimeCapsule.sanitizeDate(timeCapsuleDate))
 
     companion object {
         const val NAV_DEFAULT = "back,home,recents,menu"
@@ -327,6 +332,8 @@ data class VmSettings(
                 thermalPassthrough = o.optBoolean("thermalPassthrough", d.thermalPassthrough),
                 thermalTemp = if (o.has("thermalTemp") && !o.isNull("thermalTemp")) o.optInt("thermalTemp").coerceIn(ThermalSysfs.MIN_MILLI_C, ThermalSysfs.MAX_MILLI_C) else null,
                 disableWatchdog = o.optBoolean("disableWatchdog", d.disableWatchdog),
+                timeCapsule = o.optBoolean("timeCapsule", d.timeCapsule),
+                timeCapsuleDate = TimeCapsule.sanitizeDate(o.optString("timeCapsuleDate", d.timeCapsuleDate)),
             )
         }
     }
