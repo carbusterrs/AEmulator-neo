@@ -211,14 +211,6 @@ private fun AppSettings(onBack: () -> Unit, onRestyle: () -> Unit) {
             item { AboutCard() }
 
             item {
-                Section(stringResource(R.string.catalog_title)) {
-                    Row_(Icons.Rounded.List, stringResource(R.string.catalog_open), AppPrefs.catalogUrl(ctx)) {
-                        ctx.startActivity(Intent(ctx, RomCatalogActivity::class.java))
-                    }
-                }
-            }
-
-            item {
                 Section(stringResource(R.string.as_updates)) {
                     Toggle(
                         stringResource(R.string.as_auto_updates),

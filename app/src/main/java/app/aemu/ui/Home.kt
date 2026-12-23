@@ -193,25 +193,6 @@ fun MachineCard(
     }
 }
 
-/** "+": an M3 Expressive FAB menu — import a firmware file, or open the firmware library. */
-@Composable
-fun HomeFab(expanded: Boolean, onToggle: (Boolean) -> Unit, onImport: () -> Unit, onLibrary: () -> Unit) {
-    FloatingActionButtonMenu(
-        expanded = expanded,
-        button = {
-            ToggleFloatingActionButton(checked = expanded, onCheckedChange = onToggle) {
-                val icon by remember { derivedStateOf { if (checkedProgress > 0.5f) Icons.Rounded.Close else Icons.Rounded.Add } }
-                Icon(rememberVectorPainter(icon), stringResource(R.string.add_firmware), Modifier.animateIcon({ checkedProgress }))
-            }
-        },
-    ) {
-        FloatingActionButtonMenuItem(onClick = { onToggle(false); onImport() }, icon = { Icon(Icons.Rounded.FileOpen, null) },
-            text = { Text(stringResource(R.string.add_import)) })
-        FloatingActionButtonMenuItem(onClick = { onToggle(false); onLibrary() }, icon = { Icon(Icons.Rounded.Inventory2, null) },
-            text = { Text(stringResource(R.string.lib_title)) })
-    }
-}
-
 /**
  * The firmware library (VMOS-style): every imported firmware with "new machine", plus firmware files waiting in
  * Internal storage/aemulator/firmware and the import button.

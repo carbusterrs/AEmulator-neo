@@ -157,6 +157,18 @@ class MainActivity : ComponentActivity() {
                 if (p != null) model.import(android.net.Uri.fromFile(java.io.File(p)))
             }
         }
+        val downloadUrl = i?.getStringExtra(FirmwareWebActivity.EXTRA_DOWNLOAD_URL)
+        if (downloadUrl != null) {
+            model.importDownload(app.aemu.firmwareweb.FirmwareDownloadRequest(
+                url = downloadUrl,
+                suggestedName = i.getStringExtra(FirmwareWebActivity.EXTRA_DOWNLOAD_NAME),
+                mimeType = i.getStringExtra(FirmwareWebActivity.EXTRA_DOWNLOAD_MIME),
+                contentLength = i.getLongExtra(FirmwareWebActivity.EXTRA_DOWNLOAD_LENGTH, -1L),
+                userAgent = i.getStringExtra(FirmwareWebActivity.EXTRA_DOWNLOAD_UA),
+                cookie = i.getStringExtra(FirmwareWebActivity.EXTRA_DOWNLOAD_COOKIE),
+                referer = i.getStringExtra(FirmwareWebActivity.EXTRA_DOWNLOAD_REFERER),
+            ))
+        }
         val importPath = i?.getStringExtra("import")
         if (importPath != null) {
             model.import(android.net.Uri.fromFile(java.io.File(importPath)))
@@ -257,10 +269,7 @@ fun Library(model: LibraryModel) {
             LargeFlexibleTopAppBar(
                 title = { SunsetTitle() },
                 actions = {
-                    IconButton(onClick = { ctx.startActivity(Intent(ctx, RomCatalogActivity::class.java)) }) {
-                        Icon(Icons.Rounded.List, stringResource(R.string.catalog_title))
-                    }
-                    // Firmware artifacts, 2026-12-23: next to the ROM catalog, as the user asked.
+                    // Firmware artifacts, 2026-12-23: in the top bar, as the user asked.
                     IconButton(onClick = { ctx.startActivity(Intent(ctx, ArtifactsActivity::class.java)) }) {
                         Icon(Icons.Rounded.Diamond, stringResource(R.string.art_title))
                     }
@@ -270,10 +279,8 @@ fun Library(model: LibraryModel) {
             )
         },
         floatingActionButton = {
-            if (newHome) HomeFab(expanded = addMenu, onToggle = { addMenu = it },
-                onImport = { pick.launch(arrayOf("*/*")) }, onLibrary = { library = true })
-            else ExtendedFloatingActionButton(
-                onClick = { if (images.isEmpty()) pick.launch(arrayOf("*/*")) else addMenu = true },
+            ExtendedFloatingActionButton(
+                onClick = { addMenu = true },
                 icon = { Icon(Icons.Rounded.Add, null) },
                 text = { Text(stringResource(R.string.add_firmware)) },
                 expanded = images.isEmpty() || !scroll.state.collapsedFraction.let { it > 0.5f },
@@ -426,10 +433,13 @@ fun Library(model: LibraryModel) {
         )
     }
     if (help) HelpDialog(onDismiss = { help = false })
-    if (!newHome && addMenu) AddSheet(images, onDismiss = { addMenu = false },
-        onImport = { addMenu = false; pick.launch(arrayOf("*/*")) },
-        onContainer = { addMenu = false; containerFrom = it })
-    if (newHome && library) LibrarySheet(images.filter { it.baseId.isEmpty() }, onDismiss = { library = false },
+    if (addMenu) AddFirmwareMenu(
+        canClone = images.isNotEmpty(),
+        onDismiss = { addMenu = false },
+        onFromFile = { addMenu = false; pick.launch(arrayOf("*/*")) },
+        onClone = { addMenu = false; library = true },
+    )
+    if (library) LibrarySheet(images.filter { it.baseId.isEmpty() }, onDismiss = { library = false },
         onImportFile = { library = false; pick.launch(arrayOf("*/*")) },
         onImportFolder = { f -> library = false; model.import(android.net.Uri.fromFile(f)) },
         onNewMachine = { library = false; containerFrom = it })
@@ -447,24 +457,6 @@ fun Library(model: LibraryModel) {
         onInstall = { file -> AppUpdateManager.installApk(ctx, file) },
         onOpenUrl = { url -> runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url))) } }
     )
-}
-
-/** The classic "+" menu: a firmware file, or a new container of a firmware already here. */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun AddSheet(images: List<GuestImage>, onDismiss: () -> Unit, onImport: () -> Unit, onContainer: (GuestImage) -> Unit) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            ListItem(headlineContent = { Text(stringResource(R.string.add_import)) },
-                supportingContent = { Text(stringResource(R.string.add_import_sub)) },
-                leadingContent = { Icon(Icons.Rounded.FileOpen, null) },
-                modifier = Modifier.clip(MaterialTheme.shapes.large).clickable(onClick = onImport))
-            ListItem(headlineContent = { Text(stringResource(R.string.add_container)) },
-                supportingContent = { Text(stringResource(R.string.add_container_sub)) },
-                leadingContent = { Icon(Icons.Rounded.ContentCopy, null) },
-                modifier = Modifier.clip(MaterialTheme.shapes.large).clickable { images.firstOrNull()?.let(onContainer) })
-        }
-    }
 }
 
 @Composable

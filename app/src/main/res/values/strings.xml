@@ -274,32 +274,6 @@
     <string name="camera_permission_denied">Camera permission denied. The ROM will boot without host-camera access; grant permission in Android app settings and fully restart the VM to retry.</string>
     <string name="vs_skip_setup">Skip setup wizard</string>
     <string name="vs_skip_setup_sub">Mark setup complete and disable recognized setup apps on next full boot. Turning off does not reset completed setup. OEM support may vary.</string>
-    <string name="catalog_title">ROM catalog</string>
-    <string name="catalog_open">Open ROM catalog</string>
-    <string name="catalog_roms">ROMs</string>
-    <string name="catalog_source">Catalog source</string>
-    <string name="catalog_url">rom.list URL</string>
-    <string name="catalog_url_hint">HTTP or HTTPS URL. HTTPS is recommended.</string>
-    <string name="catalog_reset_source">Restore default URL</string>
-    <string name="catalog_refresh">Refresh</string>
-    <string name="catalog_retry">Retry</string>
-    <string name="catalog_section_source">Open section source</string>
-    <string name="catalog_download_rom">Download %1$s</string>
-    <string name="catalog_back_sections">Back to sections</string>
-    <plurals name="catalog_rom_count">
-        <item quantity="one">%1$d ROM</item>
-        <item quantity="other">%1$d ROMs</item>
-    </plurals>
-    <string name="catalog_reported">ROM compatibility statuses are not verified by the app.</string>
-    <string name="catalog_no_roms">No ROMs at the moment.</string>
-    <string name="catalog_no_url">ROM download URL not available right now.</string>
-    <string name="catalog_status_unknown">Unknown</string>
-    <string name="catalog_status_no_boot">Doesn\'t boot</string>
-    <string name="catalog_status_issues">Boots but with issues</string>
-    <string name="catalog_status_works">Works</string>
-    <string name="catalog_load_failed">Could not load the catalog: %1$s</string>
-    <string name="catalog_warnings">Invalid or incomplete catalog data on lines: %1$s</string>
-    <string name="browser_unavailable">No browser is available to open this link.</string>
     <string name="m_minimize">Minimize</string>
     <string name="boot_minimize">Minimize boot screen (tap the pill to show it again)</string>
     <string name="open_vm">Open</string>
@@ -554,4 +528,14 @@
     <string name="art_preview">Preview</string>
     <string name="art_save_zip">Save ZIP</string>
     <string name="art_font_sample">The quick brown fox 0123456789</string>
+    <string name="add_from_file">From file</string>
+    <string name="add_clone">Clone</string>
+    <string name="add_service_forum">AEmulator Forum</string>
+    <string name="add_service_samfw">SamFW</string>
+    <string name="add_service_samsony">SamSony</string>
+    <string name="add_service_needrom">NeedROM</string>
+    <string name="import_downloading">Downloading firmware file</string>
+    <string name="import_downloading_progress">Downloading firmware file: %1$s of %2$s</string>
+    <string name="web_reload">Reload page</string>
+    <string name="web_download_unsupported">This download is generated inside the page and cannot be imported automatically.</string>
 </resources>

@@ -219,28 +219,6 @@
     <string name="camera_permission_denied">Odmówiono uprawnienia do aparatu. ROM uruchomi się bez dostępu do kamery hosta; przyznaj uprawnienie w ustawieniach aplikacji Androida i całkowicie uruchom ponownie maszynę wirtualną, aby spróbować jeszcze raz.</string>
     <string name="vs_skip_setup">Pomiń kreator konfiguracji</string>
     <string name="vs_skip_setup_sub">Oznacza konfigurację jako ukończoną i wyłącza rozpoznane aplikacje konfiguracji przy następnym pełnym uruchomieniu. Wyłączenie nie cofa ukończonej konfiguracji. Obsługa może się różnić w zależności od producenta.</string>
-    <string name="catalog_title">Katalog ROM-ów</string>
-    <string name="catalog_open">Otwórz katalog ROM-ów</string>
-    <string name="catalog_roms">ROM-y</string>
-    <string name="catalog_source">Źródło katalogu</string>
-    <string name="catalog_url">URL rom.list</string>
-    <string name="catalog_url_hint">Adres URL HTTP lub HTTPS. Zalecany jest HTTPS.</string>
-    <string name="catalog_reset_source">Przywróć domyślny URL</string>
-    <string name="catalog_refresh">Odśwież</string>
-    <string name="catalog_retry">Spróbuj ponownie</string>
-    <string name="catalog_section_source">Otwórz źródło sekcji</string>
-    <string name="catalog_download_rom">Pobierz %1$s</string>
-    <string name="catalog_back_sections">Wróć do sekcji</string>
-    <string name="catalog_reported">Aplikacja nie weryfikuje statusów zgodności ROM-ów.</string>
-    <string name="catalog_no_roms">Na razie brak ROM-ów.</string>
-    <string name="catalog_no_url">Adres URL do pobrania ROM-u jest teraz niedostępny.</string>
-    <string name="catalog_status_unknown">Nieznany</string>
-    <string name="catalog_status_no_boot">Nie uruchamia się</string>
-    <string name="catalog_status_issues">Uruchamia się, ale z problemami</string>
-    <string name="catalog_status_works">Działa</string>
-    <string name="catalog_load_failed">Nie udało się wczytać katalogu: %1$s</string>
-    <string name="catalog_warnings">Nieprawidłowe lub niekompletne dane katalogu w wierszach: %1$s</string>
-    <string name="browser_unavailable">Brak przeglądarki, która mogłaby otworzyć ten link.</string>
     <string name="m_minimize">Minimalizuj</string>
     <string name="open_vm">Otwórz</string>
     <string name="vm_restarting">Ponowne uruchamianie maszyny wirtualnej…</string>
@@ -306,12 +284,6 @@
     <string name="update_error_title">Błąd</string>
     <string name="update_download_failed_generic">Błąd pobierania</string>
     <string name="update_network_error">Błąd sieci</string>
-    <plurals name="catalog_rom_count">
-        <item quantity="one">%1$d ROM</item>
-        <item quantity="few">%1$d ROM-y</item>
-        <item quantity="many">%1$d ROM-ów</item>
-        <item quantity="other">%1$d ROM-u</item>
-    </plurals>
     <string name="vs_network">Zgłaszana sieć</string>
     <string name="vs_network_sub">Co pokazuje pasek stanu: od 2G do LTE. Domyślnie 2G, bo nie każdy firmware obsługuje 3G lub nowsze</string>
     <string name="m_network">Sieć</string>
@@ -550,4 +522,14 @@
     <string name="art_preview">Podgląd</string>
     <string name="art_save_zip">Zapisz ZIP</string>
     <string name="art_font_sample">Pchnąć w tę łódź jeża 0123456789</string>
+    <string name="add_from_file">Z pliku</string>
+    <string name="add_clone">Sklonuj</string>
+    <string name="add_service_forum">AEmulator Forum</string>
+    <string name="add_service_samfw">SamFW</string>
+    <string name="add_service_samsony">SamSony</string>
+    <string name="add_service_needrom">NeedROM</string>
+    <string name="import_downloading">Pobieranie pliku firmware</string>
+    <string name="import_downloading_progress">Pobieranie pliku firmware: %1$s z %2$s</string>
+    <string name="web_reload">Odśwież stronę</string>
+    <string name="web_download_unsupported">To pobieranie jest generowane wewnątrz strony i nie może zostać zaimportowane automatycznie.</string>
 </resources>
