@@ -86,6 +86,73 @@ class LibraryModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    @Volatile private var downloadCancelled = false
+
+    /**
+     * A firmware download started in the services WebView: the transfer runs as the first
+     * stage of the normal import (same progress card, "Downloading firmware file" step),
+     * then the downloaded file goes through the existing importer unchanged.
+     */
+    fun importDownload(request: app.aemu.firmwareweb.FirmwareDownloadRequest) {
+        if (_import.value.active) return
+        val ctx = getApplication<Application>()
+        downloadCancelled = false
+        val suggested = app.aemu.firmwareweb.FirmwareDownload.fileName(
+            request.url, null, request.suggestedName, request.mimeType)
+        _import.value = ImportState(active = true, file = suggested,
+            step = lctx.getString(R.string.import_downloading), progress = -1f)
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val dir = java.io.File(ctx.cacheDir, "firmware-downloads")
+                val file = app.aemu.firmwareweb.FirmwareDownload.download(
+                    request, dir, { downloadCancelled }) { downloaded, total ->
+                    val step = if (total > 0) lctx.getString(R.string.import_downloading_progress,
+                        android.text.format.Formatter.formatShortFileSize(ctx, downloaded),
+                        android.text.format.Formatter.formatShortFileSize(ctx, total))
+                    else lctx.getString(R.string.import_downloading)
+                    _import.value = _import.value.copy(
+                        step = step,
+                        progress = app.aemu.firmwareweb.FirmwareDownload.progress(downloaded, total))
+                }
+                if (downloadCancelled) throw app.aemu.firmwareweb.DownloadCancelledException()
+                _import.value = _import.value.copy(file = file.name,
+                    step = lctx.getString(R.string.import_start), progress = -1f)
+                importFile(file)
+            } catch (t: Throwable) {
+                _import.value = _import.value.copy(active = false,
+                    error = if (t is app.aemu.firmwareweb.DownloadCancelledException)
+                        lctx.getString(R.string.import_cancelled) else failureText(t))
+                refresh()
+            }
+        }
+    }
+
+    /** The importer half of [import], shared with the download path above. Caller is on IO. */
+    private suspend fun importFile(file: java.io.File) {
+        val ctx = getApplication<Application>()
+        val name = file.name
+        val log = ArrayList<String>()
+        val imp = Importer(ctx,
+            onProgress = { step, p -> _import.value = _import.value.copy(step = step, progress = if (p >= 0) p else _import.value.progress.takeIf { it >= 0 } ?: -1f) },
+            log = { s -> log.add(s); _import.value = _import.value.copy(log = log.takeLast(50)) })
+        importer = imp
+        try {
+            val raw = imp.import(Uri.fromFile(file), name)
+            val d = app.aemu.AppPrefs.defaults(ctx)
+            val img = if (name.endsWith(".aessvm", true)) raw else raw.copy(settings = raw.settings.copy(gpu = d.gpu, jit = d.jit, netProxy = d.netProxy,
+                showNavBar = d.showNavBar, navButtons = d.navButtons, trackball = d.trackball,
+                trackballDpad = d.trackballDpad, trackballStepDp = d.trackballStepDp,
+                keepScreenOn = d.keepScreenOn, showLed = d.showLed))
+            if (img != raw) ImageStore.save(ctx, img)
+            _import.value = _import.value.copy(active = false, done = img, step = lctx.getString(R.string.import_ready), progress = 1f)
+        } catch (t: Throwable) {
+            _import.value = _import.value.copy(active = false, error = failureText(t))
+        } finally {
+            importer = null
+            refresh()
+        }
+    }
+
     fun clone(src: GuestImage, name: String, copyData: Boolean, customSettings: app.aemu.core.VmSettings? = null) {
         if (_import.value.active) return
         val ctx = getApplication<Application>()
@@ -101,7 +168,7 @@ class LibraryModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun cancelImport() { importer?.cancelled = true; cloneCancelled = true }
+    fun cancelImport() { importer?.cancelled = true; cloneCancelled = true; downloadCancelled = true }
 
     /** A machine is running (they live in the :vm process); its files must not be changed under it. */
     fun vmRunning(): Boolean {

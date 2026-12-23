@@ -72,8 +72,10 @@
             android:exported="false"
             android:parentActivityName=".ui.MainActivity" />
 
-        <activity android:name=".ui.RomCatalogActivity" android:exported="false"
+        <activity android:name=".ui.FirmwareWebActivity" android:exported="false"
+            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|smallestScreenSize|density|uiMode"
             android:parentActivityName=".ui.MainActivity" />
+
 
         <activity
             android:name=".ui.VmActivity"
