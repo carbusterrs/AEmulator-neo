@@ -47,6 +47,10 @@
     <string name="vs_lowram_sub">ro.config.low_ram — system oszczędza pamięć.</string>
     <string name="vs_proxy">Nowoczesne proxy TLS</string>
     <string name="vs_proxy_sub">Stare przeglądarki i aplikacje otwierają dzisiejsze strony HTTPS.</string>
+    <string name="vs_time_capsule">Kapsuła czasu</string>
+    <string name="vs_time_capsule_sub">Strony w gościu pochodzą z Wayback Machine, tak jak wyglądały w okolicy wybranej daty. Używany jest najbliższy dostępny snapshot. Działa od następnego uruchomienia.</string>
+    <string name="vs_time_capsule_date">Data snapshota</string>
+    <string name="vs_time_capsule_note">Archiwalne są tylko strony HTTP. Połączenia HTTPS nie są przechwytywane (wymagałoby to certyfikatu w gościu), więc bezpieczne strony nadal ładują się na żywo albo nie działają na starym firmware. Wyłącz, aby wrócić do normalnego internetu.</string>
     <string name="vs_controls">Sterowanie</string>
     <string name="vs_nav">Pasek przycisków Androida</string>
     <string name="vs_nav_sub">Wstecz, Ekran główny, Ostatnie i Menu pod ekranem.</string>

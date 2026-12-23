@@ -68,6 +68,10 @@ import app.aemu.core.VmDataReset
 import app.aemu.core.ImageStore
 import app.aemu.core.ResolutionPreset
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.launch
@@ -167,6 +171,8 @@ fun SettingsSheet(img: GuestImage, onDismiss: () -> Unit, onSave: (VmSettings) -
             )
             Toggle(stringResource(R.string.vs_lowram), stringResource(R.string.vs_lowram_sub), s.lowRam) { s = s.copy(lowRam = it) }
             Toggle(stringResource(R.string.vs_proxy), stringResource(R.string.vs_proxy_sub), s.netProxy) { s = s.copy(netProxy = it) }
+            Toggle(stringResource(R.string.vs_time_capsule), stringResource(R.string.vs_time_capsule_sub), s.timeCapsule) { s = s.copy(timeCapsule = it) }
+            if (s.timeCapsule) TimeCapsuleDateField(s.timeCapsuleDate) { s = s.copy(timeCapsuleDate = it) }
             Toggle(stringResource(R.string.vs_vibration), stringResource(R.string.vs_vibration_sub), s.vibration) { s = s.copy(vibration = it) }
             Toggle(stringResource(R.string.vs_host_battery), stringResource(R.string.vs_host_battery_sub), s.hostBattery) { s = s.copy(hostBattery = it) }
             if (img.api in 9..25) Toggle(stringResource(R.string.vs_no_sensors), stringResource(R.string.vs_no_sensors_sub), img.sensorsOff(s)) { s = s.copy(disableSensors = it) }
@@ -323,6 +329,41 @@ fun SettingsSheet(img: GuestImage, onDismiss: () -> Unit, onSave: (VmSettings) -
             }
         }) { Text(stringResource(R.string.vm_reset_data)) } },
     )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TimeCapsuleDateField(date: String, set: (String) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    val initial = remember(date) {
+        runCatching {
+            val (y, m, d) = date.split('-').map { it.toInt() }
+            java.time.LocalDate.of(y, m, d).atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
+        }.getOrNull()
+    }
+    ListItem(
+        headlineContent = { Text(stringResource(R.string.vs_time_capsule_date)) },
+        supportingContent = { Text(stringResource(R.string.vs_time_capsule_note)) },
+        trailingContent = { TextButton(onClick = { open = true }) { Text(date) } },
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        modifier = Modifier.fillMaxWidth(),
+    )
+    if (open) {
+        val state = rememberDatePickerState(initialSelectedDateMillis = initial)
+        DatePickerDialog(
+            onDismissRequest = { open = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    open = false
+                    state.selectedDateMillis?.let { ms ->
+                        val picked = java.time.Instant.ofEpochMilli(ms).atZone(java.time.ZoneOffset.UTC).toLocalDate()
+                        set(picked.toString())
+                    }
+                }) { Text(stringResource(R.string.save)) }
+            },
+            dismissButton = { TextButton(onClick = { open = false }) { Text(stringResource(R.string.cancel)) } },
+        ) { DatePicker(state = state) }
+    }
 }
 
 @Composable

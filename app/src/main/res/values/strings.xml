@@ -48,6 +48,10 @@
     <string name="vs_lowram_sub">ro.config.low_ram — the system saves memory.</string>
     <string name="vs_proxy">Modern TLS proxy</string>
     <string name="vs_proxy_sub">Lets old browsers and apps open today’s HTTPS sites.</string>
+    <string name="vs_time_capsule">Time Capsule</string>
+    <string name="vs_time_capsule_sub">The guest\'s web pages come from the Wayback Machine, as they looked near the chosen date. The nearest available snapshot is used. Applies at the next start.</string>
+    <string name="vs_time_capsule_date">Snapshot date</string>
+    <string name="vs_time_capsule_note">Only plain HTTP pages are archived. HTTPS connections are not intercepted (that would need a certificate inside the guest), so secure sites still load live or fail on old firmware. Turn this off for the normal internet.</string>
     <string name="vs_controls">Controls</string>
     <string name="vs_nav">Android button bar</string>
     <string name="vs_nav_sub">Enables the app-level navbar. Disabling this option will enable the firmware\'s navigation bar. Causes issues if disabled on Android 2.3 and older.</string>
