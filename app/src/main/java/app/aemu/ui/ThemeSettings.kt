@@ -38,14 +38,14 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItem
+import app.aemu.ui.sesl.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
+import app.aemu.ui.sesl.OutlinedTextField
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Slider
+import app.aemu.ui.sesl.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -151,7 +151,7 @@ private fun ThemeSheet(onDismiss: () -> Unit) {
             Spacer(Modifier.height(8.dp))
             for (t in themes) Row(Modifier.fillMaxWidth().clickable { VmThemes.select(ctx, t.id); version++ }.padding(vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically) {
-                RadioButton(selected = t.id == selectedId, onClick = { VmThemes.select(ctx, t.id); version++ })
+                StyleRadioButton(selected = t.id == selectedId, onClick = { VmThemes.select(ctx, t.id); version++ })
                 Column(Modifier.weight(1f)) {
                     Text(VmThemes.displayName(ctx, t), style = MaterialTheme.typography.titleSmall)
                     MiniBar(t, Modifier.fillMaxWidth(0.85f).padding(top = 4.dp))

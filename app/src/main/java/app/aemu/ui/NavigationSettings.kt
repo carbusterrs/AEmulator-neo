@@ -35,7 +35,7 @@ internal fun NavigationSettings(s: VmSettings, set: (VmSettings) -> Unit) {
         Text(stringResource(R.string.nav_buttons), modifier = Modifier.padding(horizontal = 16.dp))
         NavButton.entries.forEach { button ->
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(button in buttons, { on ->
+                StyleCheckBox(button in buttons, { on ->
                     set(s.copy(navButtons = NavControls.encode(if (on) buttons + button else buttons - button)))
                 })
                 Text(stringResource(button.labelRes()), modifier = Modifier.weight(1f))

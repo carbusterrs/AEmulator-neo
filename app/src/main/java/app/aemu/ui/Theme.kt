@@ -220,8 +220,11 @@ fun AemuTheme(forceDark: Boolean? = null, content: @Composable () -> Unit) {
             else -> AppShapes
         },
         typography = AppType,
-        content = content,
-    )
+    ) {
+        // OneAEmu style, 2026-12-24: only in this style do the OneAEmu components (OneUiCompose,
+        // ui/sesl/SeslWidgets) switch from Material 3 to the real SESL widgets.
+        androidx.compose.runtime.CompositionLocalProvider(LocalSeslHost provides oneAemu) { content() }
+    }
 }
 
 val Mono = TextStyle(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, fontSize = 11.sp, lineHeight = 14.sp)

@@ -11,4 +11,10 @@
         <item name="android:statusBarColor">@android:color/black</item>
         <item name="android:navigationBarColor">@android:color/black</item>
     </style>
+    <!-- OneAEmu style, 2026-12-24: copied from OneAEmu (chemusqui1/AEmulator, GPL-3.0).
+         OneUITheme has a values-night twin; AppPrefs.wrap sets the night bit from the app theme
+         setting. Only SESL widgets are inflated under it (see OneUiCompose.seslThemed). -->
+    <style name="Theme.OneAEmu" parent="OneUITheme">
+        <item name="android:windowSoftInputMode">adjustResize</item>
+    </style>
 </resources>

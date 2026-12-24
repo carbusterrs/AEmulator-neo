@@ -60,10 +60,10 @@ import androidx.compose.material.icons.rounded.Gamepad
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.automirrored.rounded.Send
-import androidx.compose.material3.AlertDialog
+import app.aemu.ui.sesl.AlertDialog
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
+import app.aemu.ui.sesl.OutlinedTextField
+import app.aemu.ui.sesl.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.pointerInput
@@ -133,8 +133,8 @@ import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import app.aemu.ui.sesl.DropdownMenu
+import app.aemu.ui.sesl.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
@@ -989,7 +989,7 @@ open class VmActivity : ComponentActivity() {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(stringResource(R.string.m_airplane), Modifier.weight(1f))
-                        Switch(airplane, { v ->
+                        StyleSwitch(airplane, { v ->
                             airplane = v
                             guestAsync("settings put $ns airplane_mode_on ${if (v) 1 else 0}; " +
                                 "am broadcast -a android.intent.action.AIRPLANE_MODE --ez state $v")
@@ -1013,7 +1013,7 @@ open class VmActivity : ComponentActivity() {
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(stringResource(R.string.m_stay_awake), Modifier.weight(1f))
-                        Switch(awake, { v ->
+                        StyleSwitch(awake, { v ->
                             awake = v
                             guestAsync("settings put $ns stay_on_while_plugged_in ${if (v) 7 else 0}; svc power stayon ${if (v) "true" else "false"}")
                         })
@@ -1032,7 +1032,7 @@ open class VmActivity : ComponentActivity() {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(stringResource(R.string.m_adb_enable), Modifier.weight(1f))
-                        Switch(on, { v -> if (v) vm.adb.start() else vm.adb.stop(); on = vm.adb.running })
+                        StyleSwitch(on, { v -> if (v) vm.adb.start() else vm.adb.stop(); on = vm.adb.running })
                     }
                     if (on) {
                         val ips = app.aemu.core.AdbServer.addresses()
@@ -1109,7 +1109,7 @@ open class VmActivity : ComponentActivity() {
                     Text("${level.toInt()}%")
                     Slider(level, { level = it }, valueRange = 0f..100f)
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(stringResource(R.string.m_charging), Modifier.weight(1f)); Switch(charging, { charging = it })
+                        Text(stringResource(R.string.m_charging), Modifier.weight(1f)); StyleSwitch(charging, { charging = it })
                     }
                 }
             },

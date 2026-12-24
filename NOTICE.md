@@ -130,11 +130,19 @@ publishing notices or hashes does not remedy missing required source.
   author or licence metadata (generator: THREE.GLTFExporter); it is not
   covered by the project's GPL-3.0 licence. See the `credit` field in
   `app/src/main/models3d/models.json`.
-- **2026-12-24**: OneAEmu app style. The One UI (SESL8) theme code in
+- **2026-12-24**: OneAEmu app style, rebuilt the same day with the real
+  components. The One UI (SESL8) theme code in
   `app/src/main/java/app/aemu/ui/Theme.kt` (Samsung blue `0xFF387AFF`, SESL
-  neutral grays, 26 dp card/dialog shapes) is copied from
+  neutral grays, 26 dp card/dialog shapes), `ui/OneUiCompose.kt` (SESL
+  switch/dialog/popup/full-screen page/list group) and
+  `ui/sesl/SeslWidgets.kt` (One UI text fields, sliders, menus, list items,
+  dialogs) are copied from
   [OneAEmu](https://github.com/chemusqui1/AEmulator) by chemusqui1, licensed
   GPL-3.0, and adapted as the third choice in Settings › Appearance › Style
-  (next to Material 3 Expressive and Honeycomb). The SESL widget libraries
-  OneAEmu builds its screens on are not taken: they replace the Jetpack /
-  Material modules app-wide and cannot be switched per style.
+  (next to Material 3 Expressive and Honeycomb); Neo's adaptations are noted
+  in the file headers and in `docs/oneaemu-style.md`. The style also uses
+  the SESL8 library forks by tribalfs (`sesl.androidx.core`,
+  `sesl.androidx.appcompat`, `sesl.com.google.android.material`; Apache-2.0
+  / MIT) that OneAEmu builds on; the rest of the SESL set and the
+  oneui-design library are not taken, as they rebuild whole screens and
+  cannot be limited to one style.
