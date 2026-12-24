@@ -624,7 +624,7 @@
     <string name="game_restart">Restart</string>
     <string name="game_over">Game over! Score: %1$d</string>
     <string name="game_your_turn">Your turn</string>
-    <string name="game_cpu_turn">Computer's turn</string>
+    <string name="game_cpu_turn">Computer\'s turn</string>
     <string name="game_watch">Watch the sequence</string>
     <string name="game_repeat">Repeat it!</string>
     <string name="games_device_booting">%1$s is booting… %2$d s</string>
