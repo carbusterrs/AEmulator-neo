@@ -80,6 +80,8 @@ object AppPrefs {
     
     const val STYLE_M3 = 0
     const val STYLE_HONEYCOMB = 1
+    // OneAEmu style (One UI / SESL8 look), added 2026-12-24; theme code from chemusqui1/AEmulator (GPL-3.0)
+    const val STYLE_ONEAEMU = 2
 
     private fun sp(ctx: Context) = ctx.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 
