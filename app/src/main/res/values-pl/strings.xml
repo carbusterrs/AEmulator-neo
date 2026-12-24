@@ -590,10 +590,12 @@
     <string name="vm_tabs_running">Działa</string>
     <string name="vm_tabs_booting">Uruchamianie</string>
     <string name="vm_tabs_paused">Wstrzymana</string>
+    <string name="vm_tabs_background">Działa w tle</string>
     <string name="vm_tabs_close">Zamknij kartę</string>
     <string name="vm_tabs_close_title">Zamknąć to urządzenie?</string>
     <string name="vm_tabs_close_msg">Urządzenie zostanie wyłączone, a jego karta zamknięta.</string>
-    <string name="vm_tabs_paused_note">Naraz działa tylko jedno urządzenie. Wstrzymane urządzenia uruchamiają się po otwarciu ich karty.</string>
+    <string name="vm_tabs_paused_note">Wszystkie otwarte urządzenia działają jednocześnie. Przełączanie kart ich nie zatrzymuje ani nie wstrzymuje.</string>
+    <string name="vm_tabs_multitasking_note">Wszystkie otwarte urządzenia działają jednocześnie. Przełączanie kart ich nie zatrzymuje ani nie wstrzymuje.</string>
     <string name="vm_tabs_limit">Limit kart osiągnięty (4). Najpierw zamknij którąś kartę.</string>
     <string name="games_title">Gry</string>
     <string name="game_geometry">Geometry Droid</string>

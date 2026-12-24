@@ -10,7 +10,7 @@ import java.io.File
 /** A killed :vm can leave native children alive. Check only our UID;
  * unreadable same-UID process information fails closed. Caller holds storage lease. */
 internal object GuestStorageWriters {
-    fun requireIdle(ctx: Context) {
+    fun requireIdle(ctx: Context, imageId: String? = null) {
         val proc = File("/proc").listFiles() ?: localizedError("Cannot inspect guest processes", R.string.err_cannot_inspect_guest_processes)
         for (entry in proc) {
             val pid = entry.name.toIntOrNull() ?: continue
@@ -21,7 +21,7 @@ internal object GuestStorageWriters {
             if (uid != Process.myUid()) continue
             val command = try { File(entry, "cmdline").readBytes().toString(Charsets.ISO_8859_1).replace('\u0000', ' ') }
                 catch (t: Exception) { if (!entry.exists()) continue else throw t }
-            check(!GuestWriterPolicy.matches(command, ctx.packageName, File(ctx.filesDir, "images").path)) {
+            check(!GuestWriterPolicy.matches(command, ctx.packageName, File(ctx.filesDir, "images").path, imageId)) {
                 "Guest helper still running; shut down the VM first"
             }
         }

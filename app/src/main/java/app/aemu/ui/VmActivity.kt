@@ -189,7 +189,9 @@ object VmHost {
     @Volatile var guestHeight = 0
 }
 
-class VmActivity : ComponentActivity() {
+open class VmActivity : ComponentActivity() {
+    /** Process slot of this tab (1 = :vm, 2..4 = :vm2..:vm4); subclasses pin it. */
+    open val vmSlot: Int = 1
     private lateinit var vm: GuestVm
     private val endingVm = java.util.concurrent.atomic.AtomicBoolean(false)
     private val processLifetime = android.os.Binder()
@@ -210,7 +212,7 @@ class VmActivity : ComponentActivity() {
     private var guestH = 0
     private lateinit var box: FrameLayout
     private var state by mutableStateOf(GuestVm.State.STOPPED)
-    // VM tabs: opened devices; only the active one's guest runs (see VmTabs)
+    // VM tabs: opened devices, each running in its own slot process at the same time (see VmTabs)
     private val tabStore by lazy { VmTabStore(java.io.File(filesDir, "vm-tabs.tsv")) }
     private var vmTabs by mutableStateOf<List<VmTab>>(emptyList())
     private var tabBarVisible by mutableStateOf(true)
@@ -301,11 +303,18 @@ class VmActivity : ComponentActivity() {
         val cur = VmHost.vm
         val stored = (if (id != null) ImageStore.get(this, id) else null) ?: cur?.img
         if (stored == null) { finish(); return }
-        if (!tabStore.open(VmTab(stored.id, stored.name))) {
+        val openedTab = tabStore.open(VmTab(stored.id, stored.name, vmSlot))
+        if (openedTab == null) {
             toast(getString(R.string.vm_tabs_limit)); finish(); return
         }
+        if (openedTab.slot != vmSlot) {
+            // This device already owns another slot; bring that slot to the front instead.
+            start(this, stored.id, intent.getBooleanExtra(EXTRA_RECOVERY, false),
+                intent.getBooleanExtra(EXTRA_LOW_POWER, false), openedTab.slot)
+            finish(); return
+        }
         vmTabs = tabStore.load()
-        try { app.aemu.core.VmStorageLease.forVm(filesDir).acquire() }
+        try { app.aemu.core.VmStorageLease.forVm(filesDir, stored.id).acquire() }
         catch (_: Exception) { toast(getString(R.string.vm_storage_busy)); finish(); return }
         val img = if (cur?.img?.id == stored.id) stored else app.aemu.importer.Analyzer.refresh(this, stored).let { it.effective(app.aemu.core.BinderProtocol.wants8(app.aemu.core.VmPaths(this, it.id))) }
         if (cur != null && ((cur.img.id != img.id && cur.state != GuestVm.State.STOPPED) || cur.state == GuestVm.State.FAILED)) {
@@ -320,8 +329,10 @@ class VmActivity : ComponentActivity() {
                 density = resources.displayMetrics.densityDpi))
         } else img
         vm = if (cur != null && cur.img.id == img.id) cur
-            else GuestVm(applicationContext, resolved, intent.getBooleanExtra(EXTRA_LOW_POWER, false)).also { it.recoveryMode = intent.getBooleanExtra(EXTRA_RECOVERY, false); VmHost.vm = it }
+            else GuestVm(applicationContext, resolved, intent.getBooleanExtra(EXTRA_LOW_POWER, false), vmSlot).also { it.recoveryMode = intent.getBooleanExtra(EXTRA_RECOVERY, false); VmHost.vm = it }
         vm.onPower = { reboot, reason -> runOnUiThread { if (reboot) rebootVm(reason == "recovery") else stopVm() } }
+        // Closing this tab from another slot asks this process to shut its own guest down.
+        app.aemu.core.Keeper.onStopRequest = { stopId -> if (stopId == vm.img.id) runOnUiThread { stopVm() } }
         val s = vm.settings
         showLed = s.showLed
         if (s.keepScreenOn) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -799,7 +810,8 @@ class VmActivity : ComponentActivity() {
         val h = guest.h
         if (w <= 0 || h <= 0) { toast(getString(R.string.m_failed)); return }
         val password = (1..8).map { "abcdefghijkmnpqrstuvwxyz23456789".random() }.joinToString("")
-        val server = app.aemu.core.VncServer(app.aemu.core.VncServer.DEFAULT_PORT, password, w, h, vm.img.name,
+        val vncPort = app.aemu.core.VncServer.DEFAULT_PORT + vmSlot - 1
+        val server = app.aemu.core.VncServer(vncPort, password, w, h, vm.img.name,
             { px -> grabFrame(px) }, vm.input, vm::log)
         if (!server.start()) { toast(getString(R.string.m_failed)); return }
         vnc = server; vncOn = true
@@ -807,7 +819,7 @@ class VmActivity : ComponentActivity() {
             java.net.NetworkInterface.getNetworkInterfaces().asSequence().filter { it.isUp && !it.isLoopback }
                 .flatMap { it.inetAddresses.asSequence() }.firstOrNull { it is java.net.Inet4Address }?.hostAddress
         }.getOrNull() ?: "127.0.0.1"
-        val where = getString(R.string.m_vnc_started, "$ip:${app.aemu.core.VncServer.DEFAULT_PORT}", password)
+        val where = getString(R.string.m_vnc_started, "$ip:$vncPort", password)
         vm.log("vnc: $where")
         runOnUiThread { Toast.makeText(this, where, Toast.LENGTH_LONG).show() }
     }
@@ -1123,7 +1135,7 @@ class VmActivity : ComponentActivity() {
     private fun restartProcess(id: String, recovery: Boolean = false, lowPower: Boolean = false) {
         // Hand off while still foreground, then wait for Binder death in the main process.
         // Removing the whole task here could also remove the new restart activity.
-        try { VmRestartActivity.handoff(this, id, recovery, processLifetime, lowPower) }
+        try { VmRestartActivity.handoff(this, id, recovery, processLifetime, lowPower, vmSlot) }
         catch (_: Exception) { endingVm.set(false); toast(getString(R.string.vm_restart_failed)); return }
         finish()
         android.os.Process.killProcess(android.os.Process.myPid())
@@ -1133,13 +1145,18 @@ class VmActivity : ComponentActivity() {
 
     private fun switchTab(id: String) {
         if (id == vm.img.id) return
-        // The new activity stops the current guest (its tab stays, paused) and
-        // restarts the :vm process with the selected device.
-        VmActivity.start(this, id)
+        // True multitasking: the other device runs in its own slot process.
+        // Bringing its task to the front does not stop, pause or restart
+        // this guest or any other tab.
+        val tab = vmTabs.firstOrNull { it.id == id }
+        VmActivity.start(this, id, slot = tab?.slot ?: 0)
     }
 
     private fun closeTab(tab: VmTab) {
-        if (tab.id == vm.img.id) return // active tab closes via the confirm dialog
+        if (tab.id == vm.img.id) return // active tab closes via stopVm()
+        // The background guest is really running: ask its slot to shut down.
+        // Only that slot is affected; the other machines keep running.
+        app.aemu.core.Keeper.requestStop(this, tab.slot, tab.id)
         tabStore.close(tab.id)
         vmTabs = tabStore.load()
     }
@@ -1147,6 +1164,14 @@ class VmActivity : ComponentActivity() {
     @Composable
     private fun VmTabBar(modifier: Modifier = Modifier) {
         var confirmClose by remember { mutableStateOf<VmTab?>(null) }
+        var liveStates by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+        LaunchedEffect(Unit) {
+            while (true) {
+                vmTabs = tabStore.load()
+                liveStates = app.aemu.core.LiveVmStatus.activeStates(filesDir)
+                delay(1000)
+            }
+        }
         if (!tabBarVisible) {
             Surface(shape = RoundedCornerShape(bottomStart = 12.dp, bottomEnd = 12.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.85f),
@@ -1173,9 +1198,12 @@ class VmActivity : ComponentActivity() {
                         verticalAlignment = Alignment.CenterVertically) {
                         vmTabs.forEach { tab ->
                             val active = tab.id == vm.img.id
+                            val live = liveStates[tab.id]
                             val stateText = when {
                                 active && state == GuestVm.State.RUNNING -> stringResource(R.string.vm_tabs_running)
                                 active -> stringResource(R.string.vm_tabs_booting)
+                                live == "RUNNING" -> stringResource(R.string.vm_tabs_background)
+                                live != null -> stringResource(R.string.vm_tabs_booting)
                                 else -> stringResource(R.string.vm_tabs_paused)
                             }
                             Surface(shape = RoundedCornerShape(14.dp),
@@ -1191,7 +1219,7 @@ class VmActivity : ComponentActivity() {
                                         Text(stateText, style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
-                                    IconButton(onClick = { if (active) confirmClose = tab else closeTab(tab) },
+                                    IconButton(onClick = { confirmClose = tab },
                                         modifier = Modifier.size(32.dp)) {
                                         Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.vm_tabs_close),
                                             modifier = Modifier.size(16.dp))
@@ -1205,7 +1233,7 @@ class VmActivity : ComponentActivity() {
                     }
                 }
                 if (vmTabs.size > 1) {
-                    Text(stringResource(R.string.vm_tabs_paused_note),
+                    Text(stringResource(R.string.vm_tabs_multitasking_note),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(start = 56.dp, end = 12.dp, bottom = 4.dp))
@@ -1216,7 +1244,10 @@ class VmActivity : ComponentActivity() {
             AlertDialog(onDismissRequest = { confirmClose = null },
                 title = { Text(stringResource(R.string.vm_tabs_close_title)) },
                 text = { Text(stringResource(R.string.vm_tabs_close_msg)) },
-                confirmButton = { Button(onClick = { confirmClose = null; stopVm() }) {
+                confirmButton = { Button(onClick = {
+                    val tab = confirmClose; confirmClose = null
+                    if (tab != null && tab.id != vm.img.id) closeTab(tab) else stopVm()
+                }) {
                     Text(stringResource(R.string.vm_tabs_close)) } },
                 dismissButton = { OutlinedButton(onClick = { confirmClose = null }) {
                     Text(stringResource(R.string.cancel)) } })
@@ -1367,7 +1398,12 @@ class VmActivity : ComponentActivity() {
                     DropdownMenuItem(text = { Text(stringResource(R.string.m_ar_desk)) }, leadingIcon = { Icon(Icons.Rounded.ViewInAr, null) },
                         enabled = running, onClick = {
                             menu = false
-                            startActivity(Intent(this@VmActivity, ArDeskActivity::class.java))
+                            startActivity(Intent(this@VmActivity, when (vmSlot) {
+                                2 -> ArDeskActivity2::class.java
+                                3 -> ArDeskActivity3::class.java
+                                4 -> ArDeskActivity4::class.java
+                                else -> ArDeskActivity::class.java
+                            }))
                         })
                     DropdownMenuItem(text = { Text(stringResource(if (vncOn) R.string.m_vnc_stop else R.string.m_vnc)) },
                         leadingIcon = { Icon(Icons.Rounded.Cast, null) },
@@ -1643,7 +1679,7 @@ class VmActivity : ComponentActivity() {
                         overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     // Minigames while waiting for the boot; they close themselves once Android is up.
                     Spacer(Modifier.height(14.dp))
-                    FilledTonalButton(onClick = { GamesActivity.start(this@VmActivity, fromBoot = true) }) {
+                    FilledTonalButton(onClick = { GamesActivity.start(this@VmActivity, fromBoot = true, slot = vmSlot) }) {
                         Icon(Icons.Rounded.SportsEsports, null)
                         Spacer(Modifier.width(8.dp))
                         Text(stringResource(R.string.games_title))
@@ -1726,10 +1762,36 @@ class VmActivity : ComponentActivity() {
         const val EXTRA_ID = "id"
         const val EXTRA_RECOVERY = "recovery"
         const val EXTRA_LOW_POWER = "low_power"
-        fun start(ctx: Context, id: String, recovery: Boolean = false, lowPower: Boolean = false) {
-            // Multi-VM: open each machine in its own, independent task window
-            ctx.startActivity(Intent(ctx, VmActivity::class.java).putExtra(EXTRA_ID, id).putExtra(EXTRA_RECOVERY, recovery).putExtra(EXTRA_LOW_POWER, lowPower)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NEW_DOCUMENT or Intent.FLAG_ACTIVITY_MULTIPLE_TASK))
+        const val EXTRA_SLOT = "slot"
+
+        fun activityClass(slot: Int): Class<out VmActivity> = when (slot) {
+            2 -> VmActivity2::class.java
+            3 -> VmActivity3::class.java
+            4 -> VmActivity4::class.java
+            else -> VmActivity::class.java
+        }
+
+        /**
+         * Opens [id] in its own slot process/task. An already open device
+         * keeps its slot; a new one takes the smallest free slot. Other
+         * running guests are never stopped or paused by this.
+         */
+        fun start(ctx: Context, id: String, recovery: Boolean = false, lowPower: Boolean = false, slot: Int = 0) {
+            val tabs = VmTabStore(java.io.File(ctx.filesDir, "vm-tabs.tsv")).load()
+            val resolved = when {
+                slot in 1..VmTabs.MAX_TABS -> slot
+                else -> tabs.firstOrNull { it.id == id }?.slot?.takeIf { it in 1..VmTabs.MAX_TABS }
+                    ?: VmTabs.freeSlot(tabs).takeIf { it != 0 } ?: 1
+            }
+            ctx.startActivity(Intent(ctx, activityClass(resolved))
+                .putExtra(EXTRA_ID, id).putExtra(EXTRA_RECOVERY, recovery)
+                .putExtra(EXTRA_LOW_POWER, lowPower).putExtra(EXTRA_SLOT, resolved)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
     }
 }
+
+/** VM slot processes 2..4 for true multitasking (see VmTabs). */
+class VmActivity2 : VmActivity() { override val vmSlot: Int = 2 }
+class VmActivity3 : VmActivity() { override val vmSlot: Int = 3 }
+class VmActivity4 : VmActivity() { override val vmSlot: Int = 4 }

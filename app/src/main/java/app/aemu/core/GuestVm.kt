@@ -11,7 +11,13 @@ import android.os.Process as AProcess
 import android.os.SystemClock
 import android.view.Surface
 import dev.lk.dhd.BinderSlot
+import dev.lk.dhd.BinderSlot2
+import dev.lk.dhd.BinderSlot3
+import dev.lk.dhd.BinderSlot4
 import dev.lk.dhd.GlSlot
+import dev.lk.dhd.GlSlot2
+import dev.lk.dhd.GlSlot3
+import dev.lk.dhd.GlSlot4
 import dev.lk.dhd.Slot
 import dev.lk.m7sense.GlBridge
 import java.io.File
@@ -33,7 +39,7 @@ private val N64_SKIP = setOf("audiod", "ATFWD-daemon", "imsqmidaemon", "loc_laun
  * поднять дважды), заменяет собой init: готовит дерево, поднимает службы хоста (свойства, ввод,
  * звук, заглушки радио и накопителя), binderd, GL-мост и службы гостя в порядке загрузки Android.
  */
-class GuestVm(val ctx: Context, val img: GuestImage, val lowPowerBoot: Boolean = false) {
+class GuestVm(val ctx: Context, val img: GuestImage, val lowPowerBoot: Boolean = false, val slot: Int = 1) {
     enum class State { STOPPED, PREPARING, BOOTING, RUNNING, FAILED, STOPPING }
 
     val paths = VmPaths(ctx, img.id)
@@ -51,7 +57,7 @@ class GuestVm(val ctx: Context, val img: GuestImage, val lowPowerBoot: Boolean =
     val nativeBoot: Boolean by lazy { !lowPowerBoot && MmiBoot.frameworkless(paths.root) && MmiBoot.service(paths.root) != null }
     /** The guest draws into fb0 itself (double-buffered minui) instead of going through SurfaceFlinger. */
     val nativeUi: Boolean get() = lowPowerBoot || nativeBoot
-    private val storageLease = VmStorageLease.forVm(ctx.filesDir)
+    private val storageLease = VmStorageLease.forVm(ctx.filesDir, img.id)
     val engine get() = img.engine
 
     @Volatile var state = State.STOPPED
@@ -96,10 +102,10 @@ class GuestVm(val ctx: Context, val img: GuestImage, val lowPowerBoot: Boolean =
     fun lines(): List<String> = lines.toList()
     fun onLog(l: (String) -> Unit) { listeners.add(l) }
     fun onState(l: (State) -> Unit) { stateListeners.add(l) }
-    private val liveStatus = LiveVmStatus(ctx.filesDir)
+    private val liveStatus = LiveVmStatus(ctx.filesDir, slot)
     private fun setState(s: State) {
         state = s
-        runCatching { liveStatus.publish(img.id, VmUiPolicy.active(s.name)) }
+        runCatching { liveStatus.publish(img.id, VmUiPolicy.active(s.name), s.name) }
             .onFailure { log("library status: ${it.message}") }
         stateListeners.forEach { runCatching { it(s) } }
     }
@@ -416,7 +422,7 @@ class GuestVm(val ctx: Context, val img: GuestImage, val lowPowerBoot: Boolean =
         input.serve()
         frames.serve()
         runCatching { power.writeText(""); power.setWritable(true, false) }
-        Keeper.hold(ctx, img.name)
+        Keeper.hold(ctx, img.name, slot, img.id)
         bootAt = System.currentTimeMillis()
         bootDoneAt = 0
         setState(State.BOOTING)
@@ -1084,7 +1090,7 @@ class GuestVm(val ctx: Context, val img: GuestImage, val lowPowerBoot: Boolean =
             it.userQemuArgs = s.qemuArgs
         }
         runnerRef = r
-        Keeper.hold(ctx, img.name)
+        Keeper.hold(ctx, img.name, slot, img.id)
 
         watchFb0()
         bootAt = System.currentTimeMillis()
@@ -1413,7 +1419,7 @@ class GuestVm(val ctx: Context, val img: GuestImage, val lowPowerBoot: Boolean =
                 // эксперимент: более новый binderd движка KK
                 spawn("binderd", listOf(paths.nativeBin(Engine.KK.binderd).absolutePath, "-s", sock), emptyMap())
             } else {
-                Slot.start(ctx, BinderSlot::class.java, listOf("binderd", "-s", sock), emptyMap(), paths.log("binderd"))
+                Slot.start(ctx, binderSlotClass(slot), listOf("binderd", "-s", sock), emptyMap(), paths.log("binderd"))
                 log("· binderd started (:binder service)")
             }
         }
@@ -1435,7 +1441,7 @@ class GuestVm(val ctx: Context, val img: GuestImage, val lowPowerBoot: Boolean =
                 }
             }
             Engine.GB -> {
-                Slot.start(ctx, GlSlot::class.java,
+                Slot.start(ctx, glSlotClass(slot),
                     listOf("glserverd", "-s", paths.glSock.absolutePath, "-fb", paths.fb.absolutePath, "-w", "$w", "-h", "$h"),
                     emptyMap(), paths.log("glserverd"))
                 waitFor("GL bridge socket", 10_000) { paths.glSock.exists() }
@@ -2891,7 +2897,7 @@ class GuestVm(val ctx: Context, val img: GuestImage, val lowPowerBoot: Boolean =
             step("stubs") { extraStubs.forEach { it.stop() }; extraStubs.clear() }
             step("lmk") { lmk?.stop(); lmk = null }
         } finally {
-            runCatching { Keeper.release(ctx) }
+            runCatching { Keeper.release(ctx, slot) }
             setState(State.STOPPED)
         }
     }
@@ -2905,20 +2911,45 @@ class GuestVm(val ctx: Context, val img: GuestImage, val lowPowerBoot: Boolean =
         killLeftovers()
     }
 
-    /** Добивает процессы гостя, оставшиеся от прошлых запусков (qemu, binderd, dhdrun). */
+    /**
+     * Cleans up guest processes left over from previous runs of THIS device
+     * only (qemu, binderd, dhdrun). Other tabs run in their own slot
+     * processes at the same time, so matching is scoped to this image's
+     * directory (cmdline or AEMU64_ROOT in environ) and to this slot's
+     * :binder/:gl service processes — never to every guest helper.
+     */
     fun killLeftovers(): Int {
         val mine = AProcess.myPid()
+        val suffix = if (slot == 1) "" else slot.toString()
         var n = 0
         File("/proc").listFiles()?.forEach { d ->
             val pid = d.name.toIntOrNull() ?: return@forEach
             if (pid == mine) return@forEach
             val cmd = runCatching { String(File(d, "cmdline").readBytes(), Charsets.ISO_8859_1).replace('\u0000', ' ') }.getOrNull() ?: return@forEach
-            val ours = cmd.contains("libaemu64") || cmd.contains("libbinderd64") || (cmd.contains("/images/") && (cmd.contains("libqemu") || cmd.contains("libbinderd") || cmd.contains("libdhdrun") || cmd.contains("libglserverd"))) ||
-                cmd.startsWith("${ctx.packageName}:binder") || cmd.startsWith("${ctx.packageName}:gl")
-            if (ours) { runCatching { AProcess.sendSignal(pid, 9) }; n++ }
+            val slotProc = cmd == "${ctx.packageName}:binder$suffix" || cmd == "${ctx.packageName}:gl$suffix" ||
+                cmd.startsWith("${ctx.packageName}:binder$suffix ") || cmd.startsWith("${ctx.packageName}:gl$suffix ")
+            val helper = listOf("libaemu64", "libbinderd64", "libqemu", "libbinderd", "libdhdrun", "libglserverd").any(cmd::contains)
+            val ownImage = cmd.contains("/images/${img.id}/") || runCatching {
+                String(File(d, "environ").readBytes(), Charsets.ISO_8859_1).contains("/images/${img.id}/")
+            }.getOrDefault(false)
+            if (slotProc || (helper && ownImage)) { runCatching { AProcess.sendSignal(pid, 9) }; n++ }
         }
         if (n > 0) log("cleaned up processes from previous run: $n")
         return n
+    }
+
+    private fun binderSlotClass(slot: Int): Class<out BinderSlot> = when (slot) {
+        2 -> BinderSlot2::class.java
+        3 -> BinderSlot3::class.java
+        4 -> BinderSlot4::class.java
+        else -> BinderSlot::class.java
+    }
+
+    private fun glSlotClass(slot: Int): Class<out GlSlot> = when (slot) {
+        2 -> GlSlot2::class.java
+        3 -> GlSlot3::class.java
+        4 -> GlSlot4::class.java
+        else -> GlSlot::class.java
     }
 
     // ------------------------------------------------------------------ служебное

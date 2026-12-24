@@ -194,12 +194,13 @@ fun Library(model: LibraryModel) {
     val imp by model.import.collectAsState()
     val ctx = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
-    var activeVmId by remember { mutableStateOf<String?>(null) }
+    var activeVmIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    val activeVmId = activeVmIds.firstOrNull()
     LaunchedEffect(lifecycleOwner) {
         val status = LiveVmStatus(ctx.filesDir)
         lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             while (true) {
-                activeVmId = withContext(Dispatchers.IO) { status.activeId() }
+                activeVmIds = withContext(Dispatchers.IO) { app.aemu.core.LiveVmStatus.activeIds(ctx.filesDir).values.toSet() }
                 delay(1000)
             }
         }
@@ -383,7 +384,7 @@ fun Library(model: LibraryModel) {
                                 onRename = { renameFor = img },
                                 onDelete = { deleteFor = img },
                                 baseName = images.firstOrNull { it.id == img.baseId }?.name,
-                                active = activeVmId == img.id,
+                                active = img.id in activeVmIds,
                             )
                             }
                         }

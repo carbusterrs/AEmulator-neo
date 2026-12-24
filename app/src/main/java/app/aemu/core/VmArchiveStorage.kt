@@ -11,9 +11,10 @@ import org.json.JSONObject
 
 internal object VmArchiveStorage {
     fun export(ctx: Context, img: GuestImage, selection: VmArchive.Selection, uri: Uri, progress: (String) -> Unit) {
-        VmStorageLease(ctx.filesDir).use { lease ->
+        // Per-image lease: other tabs may keep running while this one is exported.
+        VmStorageLease(ctx.filesDir, img.id).use { lease ->
             lease.acquire()
-            GuestStorageWriters.requireIdle(ctx)
+            GuestStorageWriters.requireIdle(ctx, img.id)
             val paths = VmPaths(ctx, img.id)
             val owners = HashMap<String, Pair<Long, Long>>()
             if (paths.owners.isFile) paths.owners.forEachLine { line ->

@@ -27,6 +27,26 @@ class VmTabsTest {
         assertEquals(tabs, VmTabs.close(tabs, "missing"))
     }
 
+    @Test fun slotsAreAllocatedAndKept() {
+        var tabs = VmTabs.open(emptyList(), VmTab("a", "A"))!!
+        tabs = VmTabs.open(tabs, VmTab("b", "B"))!!
+        assertEquals(listOf(1, 2), tabs.map { it.slot })
+        // reopening keeps the slot; closing frees it for the next device
+        tabs = VmTabs.open(tabs, VmTab("a", "A2"))!!
+        assertEquals(1, tabs[0].slot)
+        tabs = VmTabs.close(tabs, "a")
+        tabs = VmTabs.open(tabs, VmTab("c", "C"))!!
+        assertEquals(1, tabs.first { it.id == "c" }.slot)
+        assertEquals(2, tabs.first { it.id == "b" }.slot)
+    }
+
+    @Test fun decodeOldTwoColumnFormatAssignsSlots() {
+        val decoded = VmTabs.decode("a\tGalaxy S3\nb\tXperia X10")
+        assertEquals(listOf(1, 2), decoded.map { it.slot })
+        val roundTrip = VmTabs.decode(VmTabs.encode(decoded))
+        assertEquals(decoded, roundTrip)
+    }
+
     @Test fun encodeDecodeRoundTrip() {
         val tabs = listOf(VmTab("a", "Galaxy\tS3"), VmTab("b", "Xperia X10"))
         val decoded = VmTabs.decode(VmTabs.encode(tabs))

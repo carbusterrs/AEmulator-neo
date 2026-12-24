@@ -94,7 +94,8 @@
             android:name=".ui.VmActivity"
             android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|smallestScreenSize|density|uiMode|navigation"
             android:exported="false"
-            android:launchMode="standard"
+            android:launchMode="singleTask"
+            android:taskAffinity="${applicationId}.vm1"
             android:process=":vm"
             android:resizeableActivity="true"
             android:screenOrientation="unspecified"
@@ -142,5 +143,72 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths" />
         </provider>
+
+        <!-- True multitasking slots 2..4: each tab runs its own guest in its own
+             process at the same time as the others. Slot 1 is :vm above. -->
+        <activity android:name=".ui.GamesActivity2" android:exported="false"
+            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|smallestScreenSize|density|uiMode"
+            android:process=":vm2" android:parentActivityName=".ui.MainActivity" />
+        <activity android:name=".ui.GamesActivity3" android:exported="false"
+            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|smallestScreenSize|density|uiMode"
+            android:process=":vm3" android:parentActivityName=".ui.MainActivity" />
+        <activity android:name=".ui.GamesActivity4" android:exported="false"
+            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|smallestScreenSize|density|uiMode"
+            android:process=":vm4" android:parentActivityName=".ui.MainActivity" />
+
+        <activity android:name=".ui.VmActivity2"
+            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|smallestScreenSize|density|uiMode|navigation"
+            android:exported="false" android:launchMode="singleTask"
+            android:taskAffinity="${applicationId}.vm2" android:process=":vm2"
+            android:resizeableActivity="true" android:screenOrientation="unspecified"
+            android:windowSoftInputMode="adjustResize" android:theme="@style/Theme.AEmulator.Vm" />
+        <activity android:name=".ui.VmActivity3"
+            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|smallestScreenSize|density|uiMode|navigation"
+            android:exported="false" android:launchMode="singleTask"
+            android:taskAffinity="${applicationId}.vm3" android:process=":vm3"
+            android:resizeableActivity="true" android:screenOrientation="unspecified"
+            android:windowSoftInputMode="adjustResize" android:theme="@style/Theme.AEmulator.Vm" />
+        <activity android:name=".ui.VmActivity4"
+            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|smallestScreenSize|density|uiMode|navigation"
+            android:exported="false" android:launchMode="singleTask"
+            android:taskAffinity="${applicationId}.vm4" android:process=":vm4"
+            android:resizeableActivity="true" android:screenOrientation="unspecified"
+            android:windowSoftInputMode="adjustResize" android:theme="@style/Theme.AEmulator.Vm" />
+
+        <activity android:name=".ui.ArDeskActivity2"
+            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|smallestScreenSize|density|uiMode|navigation"
+            android:exported="false" android:process=":vm2"
+            android:screenOrientation="unspecified" android:theme="@style/Theme.AEmulator.Vm" />
+        <activity android:name=".ui.ArDeskActivity3"
+            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|smallestScreenSize|density|uiMode|navigation"
+            android:exported="false" android:process=":vm3"
+            android:screenOrientation="unspecified" android:theme="@style/Theme.AEmulator.Vm" />
+        <activity android:name=".ui.ArDeskActivity4"
+            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|smallestScreenSize|density|uiMode|navigation"
+            android:exported="false" android:process=":vm4"
+            android:screenOrientation="unspecified" android:theme="@style/Theme.AEmulator.Vm" />
+
+        <service android:name=".core.Keeper2" android:exported="false"
+            android:foregroundServiceType="specialUse" android:process=":vm2">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Keeps the emulated Android system running" />
+        </service>
+        <service android:name=".core.Keeper3" android:exported="false"
+            android:foregroundServiceType="specialUse" android:process=":vm3">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Keeps the emulated Android system running" />
+        </service>
+        <service android:name=".core.Keeper4" android:exported="false"
+            android:foregroundServiceType="specialUse" android:process=":vm4">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Keeps the emulated Android system running" />
+        </service>
+
+        <service android:name="dev.lk.dhd.BinderSlot2" android:exported="false" android:process=":binder2" />
+        <service android:name="dev.lk.dhd.GlSlot2" android:exported="false" android:process=":gl2" />
+        <service android:name="dev.lk.dhd.BinderSlot3" android:exported="false" android:process=":binder3" />
+        <service android:name="dev.lk.dhd.GlSlot3" android:exported="false" android:process=":gl3" />
+        <service android:name="dev.lk.dhd.BinderSlot4" android:exported="false" android:process=":binder4" />
+        <service android:name="dev.lk.dhd.GlSlot4" android:exported="false" android:process=":gl4" />
     </application>
 </manifest>

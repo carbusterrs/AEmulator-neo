@@ -596,10 +596,12 @@
     <string name="vm_tabs_running">Running</string>
     <string name="vm_tabs_booting">Starting</string>
     <string name="vm_tabs_paused">Paused</string>
+    <string name="vm_tabs_background">Running in background</string>
     <string name="vm_tabs_close">Close tab</string>
     <string name="vm_tabs_close_title">Close this device?</string>
     <string name="vm_tabs_close_msg">The device will be shut down and its tab closed.</string>
-    <string name="vm_tabs_paused_note">Only one device runs at a time. Paused devices start again when you open their tab.</string>
+    <string name="vm_tabs_paused_note">All open devices run at the same time. Switching tabs does not stop or pause them.</string>
+    <string name="vm_tabs_multitasking_note">All open devices run at the same time. Switching tabs does not stop or pause them.</string>
     <string name="vm_tabs_limit">Tab limit reached (4). Close a tab first.</string>
     <string name="games_title">Games</string>
     <string name="game_geometry">Geometry Droid</string>

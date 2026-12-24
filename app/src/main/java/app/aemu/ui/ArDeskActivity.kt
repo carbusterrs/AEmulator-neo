@@ -99,7 +99,7 @@ import kotlin.math.hypot
  * VM surface, which may pause while this activity covers it — the last
  * grabbed frame then stays on the model.
  */
-class ArDeskActivity : ComponentActivity() {
+open class ArDeskActivity : ComponentActivity() {
 
     private var session: Session? = null
     private var glView: GLSurfaceView? = null
@@ -774,3 +774,8 @@ class ArDeskActivity : ComponentActivity() {
         private const val STAND_HEIGHT_M = 0.008f
     }
 }
+
+/** AR desk in VM slot processes 2..4 (same process as that slot's VmActivity). */
+class ArDeskActivity2 : ArDeskActivity()
+class ArDeskActivity3 : ArDeskActivity()
+class ArDeskActivity4 : ArDeskActivity()

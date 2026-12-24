@@ -7,15 +7,17 @@ import java.io.RandomAccessFile
 import java.nio.channels.FileLock
 
 /** Separate from UI status: even failed/stopping guests may still have writers.
- * A VM retains this lease until process death; reset takes the same lease. */
-internal class VmStorageLease(directory: File) : AutoCloseable {
+ * A VM retains the lease of ITS OWN image until process death; reset/export of
+ * that image takes the same lease. Other images (other tabs/slots) are not
+ * blocked, which is what allows up to four guests to run at the same time. */
+internal class VmStorageLease(directory: File, imageId: String = "") : AutoCloseable {
     companion object {
-        private var vmLease: VmStorageLease? = null
-        /** Used only in :vm. Retained across Activity recreation and released by the kernel. */
-        @Synchronized fun forVm(directory: File): VmStorageLease =
-            vmLease ?: VmStorageLease(directory).also { vmLease = it }
+        private val leases = HashMap<String, VmStorageLease>()
+        /** Used only in a VM slot process. Retained across Activity recreation and released by the kernel. */
+        @Synchronized fun forVm(directory: File, imageId: String = ""): VmStorageLease =
+            leases.getOrPut(imageId) { VmStorageLease(directory, imageId) }
     }
-    private val file = File(directory, "vm-storage.lock")
+    private val file = File(directory, if (imageId.isEmpty()) "vm-storage.lock" else "vm-storage-$imageId.lock")
     private var handle: RandomAccessFile? = null
     private var lock: FileLock? = null
     @Synchronized fun acquire() {
@@ -23,7 +25,7 @@ internal class VmStorageLease(directory: File) : AutoCloseable {
         file.parentFile!!.mkdirs()
         val opened = RandomAccessFile(file, "rw")
         try {
-            lock = opened.channel.tryLock() ?: localizedError("Shut down all VMs before modifying or exporting VM files", R.string.err_shut_down_all_vms_before_modifying)
+            lock = opened.channel.tryLock() ?: localizedError("Shut down this VM before modifying or exporting its files", R.string.err_shut_down_all_vms_before_modifying)
             handle = opened
         } catch (t: Throwable) { opened.close(); throw t }
     }

@@ -468,10 +468,12 @@
     <string name="vm_tabs_running">Работает</string>
     <string name="vm_tabs_booting">Запуск</string>
     <string name="vm_tabs_paused">Пауза</string>
+    <string name="vm_tabs_background">Работает в фоне</string>
     <string name="vm_tabs_close">Закрыть вкладку</string>
     <string name="vm_tabs_close_title">Закрыть это устройство?</string>
     <string name="vm_tabs_close_msg">Устройство будет выключено, а его вкладка закрыта.</string>
-    <string name="vm_tabs_paused_note">Одновременно работает только одно устройство. Устройства на паузе запускаются при открытии их вкладки.</string>
+    <string name="vm_tabs_paused_note">Все открытые устройства работают одновременно. Переключение вкладок их не останавливает и не ставит на паузу.</string>
+    <string name="vm_tabs_multitasking_note">Все открытые устройства работают одновременно. Переключение вкладок их не останавливает и не ставит на паузу.</string>
     <string name="vm_tabs_limit">Достигнут лимит вкладок (4). Сначала закройте одну из вкладок.</string>
     <string name="games_title">Игры</string>
     <string name="game_geometry">Geometry Droid</string>

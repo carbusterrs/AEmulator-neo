@@ -84,7 +84,7 @@ import kotlinx.coroutines.delay
  * when the games were opened from the boot screen they close by themselves as
  * soon as Android finishes booting. Closing a game never touches the VM.
  */
-class GamesActivity : ComponentActivity() {
+open class GamesActivity : ComponentActivity() {
     override fun attachBaseContext(base: Context) = super.attachBaseContext(AppPrefs.wrap(base))
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -95,11 +95,22 @@ class GamesActivity : ComponentActivity() {
 
     companion object {
         const val EXTRA_FROM_BOOT = "from_boot"
-        fun start(ctx: Context, fromBoot: Boolean = false) {
-            ctx.startActivity(Intent(ctx, GamesActivity::class.java).putExtra(EXTRA_FROM_BOOT, fromBoot))
+        fun start(ctx: Context, fromBoot: Boolean = false, slot: Int = 1) {
+            val cls = when (slot) {
+                2 -> GamesActivity2::class.java
+                3 -> GamesActivity3::class.java
+                4 -> GamesActivity4::class.java
+                else -> GamesActivity::class.java
+            }
+            ctx.startActivity(Intent(ctx, cls).putExtra(EXTRA_FROM_BOOT, fromBoot))
         }
     }
 }
+
+/** Minigames in VM slot processes 2..4 (same process as that slot's VmActivity). */
+class GamesActivity2 : GamesActivity()
+class GamesActivity3 : GamesActivity()
+class GamesActivity4 : GamesActivity()
 
 /** Local high scores, kept across app restarts. */
 object GameRecords {
