@@ -80,6 +80,25 @@ val copyNeo3dModels = tasks.register("copyNeo3dModels") {
 }
 tasks.named("preBuild") { dependsOn(copyNeo3dModels) }
 
+// Minigames, 2026-12-24: Bugdroid pictures supplied by the user, committed as
+// base64 text (*.png.b64 in src/main/games-assets) like the Neo 3D models and
+// decoded here into assets/games.
+val gamesSrc = file("src/main/games-assets")
+val gamesAssetsDir = layout.buildDirectory.dir("generated/gamesAssets")
+val copyGamesAssets = tasks.register("copyGamesAssets") {
+    inputs.dir(gamesSrc)
+    outputs.dir(gamesAssetsDir)
+    doLast {
+        val out = File(gamesAssetsDir.get().asFile, "games")
+        out.deleteRecursively()
+        out.mkdirs()
+        gamesSrc.listFiles { f -> f.name.endsWith(".b64") }?.sortedBy { it.name }?.forEach { f ->
+            File(out, f.name.removeSuffix(".b64")).writeBytes(Base64.getMimeDecoder().decode(f.readText()))
+        }
+    }
+}
+tasks.named("preBuild") { dependsOn(copyGamesAssets) }
+
 android {
     namespace = "app.aemu"
     compileSdk = 36
@@ -116,7 +135,7 @@ android {
         }
     }
 
-    sourceSets["main"].assets.setSrcDirs(listOf(engineOut, legalAssetsDir, neo3dAssetsDir))
+    sourceSets["main"].assets.setSrcDirs(listOf(engineOut, legalAssetsDir, neo3dAssetsDir, gamesAssetsDir))
 
     packaging {
         // исполняемые файлы движка лежат как lib*.so и должны распаковываться на диск

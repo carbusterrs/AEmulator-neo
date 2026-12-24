@@ -78,8 +78,13 @@
             android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|smallestScreenSize|density|uiMode"
             android:parentActivityName=".ui.MainActivity" />
 
-
         <activity android:name=".ui.BenchmarkActivity" android:exported="false"
+            android:parentActivityName=".ui.MainActivity" />
+
+        <!-- minigames: same process as VmActivity so the hub can watch the booting device -->
+        <activity android:name=".ui.GamesActivity" android:exported="false"
+            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|smallestScreenSize|density|uiMode"
+            android:process=":vm"
             android:parentActivityName=".ui.MainActivity" />
 
         <activity

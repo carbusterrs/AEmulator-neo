@@ -111,6 +111,7 @@ import app.aemu.R
 import androidx.compose.ui.res.stringResource
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.List
+import androidx.compose.material.icons.rounded.SportsEsports
 import android.content.Context
 
 const val ACTION_BOOT = "app.aemu.BOOT"
@@ -272,6 +273,10 @@ fun Library(model: LibraryModel) {
                     // Historical benchmark, 2026-12-23: in the top bar.
                     IconButton(onClick = { ctx.startActivity(Intent(ctx, BenchmarkActivity::class.java)) }) {
                         Icon(Icons.Rounded.Speed, stringResource(R.string.bench_title))
+                    }
+                    // Minigames, 2026-12-24: next to the benchmark.
+                    IconButton(onClick = { GamesActivity.start(ctx) }) {
+                        Icon(Icons.Rounded.SportsEsports, stringResource(R.string.games_title))
                     }
                     IconButton(onClick = { help = true }) { Icon(Icons.Rounded.Info, stringResource(R.string.help)) }
                     IconButton(onClick = { ctx.startActivity(Intent(ctx, AppSettingsActivity::class.java)) }) { Icon(Icons.Rounded.Settings, stringResource(R.string.settings)) } },
