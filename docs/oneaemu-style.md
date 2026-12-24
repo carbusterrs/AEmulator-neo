@@ -43,7 +43,10 @@ style is OneAEmu, provided by `AemuTheme` in `ui/Theme.kt`):
   `SeslRadioButton` (the real SESL `AppCompatButton` / `AppCompatCheckBox` /
   `AppCompatRadioButton`) and the `StyleSwitch` / `StyleCheckBox` /
   `StyleRadioButton` choosers.
-- The SESL8 modules the widgets need: `sesl.androidx.core:core` and
+- The SESL modules the widgets need, on the SESL7 (One UI 7) line — the
+  SESL8 modules OneAEmu uses require compileSdk 37 / AGP 9, while Neo builds
+  with compileSdk 36 / AGP 8.13.2, so every `sesl.*` module (direct and
+  transitive) is pinned to its SESL7 version in `app/build.gradle.kts`: `sesl.androidx.core:core` and
   `core-ktx`, `sesl.androidx.appcompat:appcompat`,
   `sesl.com.google.android.material:material`, with the official
   `androidx.core:core(-ktx)`, `androidx.appcompat:appcompat` and
