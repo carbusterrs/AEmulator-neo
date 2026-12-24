@@ -164,14 +164,18 @@ android {
 dependencies {
     val bom = platform("androidx.compose:compose-bom:2025.11.00")
     implementation(bom)
-    // OneAEmu style, 2026-12-24: SESL8 forks of the Jetpack / Material modules, as in OneAEmu
-    // (chemusqui1/AEmulator). They carry the same classes as the official core/appcompat/material
-    // modules, so those are excluded below; the SESL widgets are only inflated in the OneAEmu
-    // style (LocalSeslHost), Material 3 and Honeycomb keep their Compose components.
-    implementation("sesl.androidx.core:core:1.19.0+1.0.7-sesl8+rev1")
-    implementation("sesl.androidx.core:core-ktx:1.19.0+1.0.0-sesl8+rev0")
-    implementation("sesl.androidx.appcompat:appcompat:1.8.0+1.0.21-sesl8+rev2")
-    implementation("sesl.com.google.android.material:material:1.12.0+1.0.32-sesl8+rev3")
+    // OneAEmu style, 2026-12-24: SESL forks of the Jetpack / Material modules, as in OneAEmu
+    // (chemusqui1/AEmulator), but the SESL7 (One UI 7) line: the SESL8 modules OneAEmu uses
+    // (core 1.19, appcompat 1.8, fragment 1.9) require compileSdk 37 and AGP 9, while this
+    // project builds with compileSdk 36 / AGP 8.13.2 (checkDebugAarMetadata). The SESL7 line
+    // is built against older APIs and carries the same widget classes. They carry the same
+    // classes as the official core/appcompat/material modules, so those are excluded below;
+    // the SESL widgets are only inflated in the OneAEmu style (LocalSeslHost), Material 3 and
+    // Honeycomb keep their Compose components.
+    implementation("sesl.androidx.core:core:1.16.0+1.0.16-sesl7+rev2")
+    implementation("sesl.androidx.core:core-ktx:1.16.0+1.0.0-sesl7+rev0")
+    implementation("sesl.androidx.appcompat:appcompat:1.7.1+1.0.47000-sesl7+rev2")
+    implementation("sesl.com.google.android.material:material:1.12.0+1.0.39-sesl7+rev7")
     implementation("androidx.activity:activity-compose:1.11.0")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.10.0")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.10.0")
@@ -207,15 +211,41 @@ tasks.register<Copy>("copyReleaseApks") {
 
 // OneAEmu style, 2026-12-24: the SESL modules above carry the same classes as these official ones.
 configurations.all {
-    // OneAEmu style, 2026-12-24: the SESL core 1.19 module pulls lifecycle 2.11.0
+    // OneAEmu style, 2026-12-24: newer modules pull lifecycle 2.11.0
     // transitively, which requires Android Gradle plugin 9.1.0 or higher
     // (checkDebugAarMetadata). This project builds with AGP 8.13.2, so pin every
     // androidx.lifecycle artifact to 2.10.0, the last lifecycle release compatible
     // with it, instead of migrating the whole build to AGP 9.
+    // Pin every SESL module (direct and transitive: fragment, recyclerview, ...) to the
+    // SESL7 line, so nothing pulls a SESL8 module requiring compileSdk 37 back in.
+    val sesl7 = mapOf(
+        "sesl.androidx.core:core" to "1.16.0+1.0.16-sesl7+rev2",
+        "sesl.androidx.core:core-ktx" to "1.16.0+1.0.0-sesl7+rev0",
+        "sesl.androidx.appcompat:appcompat" to "1.7.1+1.0.47000-sesl7+rev2",
+        "sesl.com.google.android.material:material" to "1.12.0+1.0.39-sesl7+rev7",
+        "sesl.androidx.fragment:fragment" to "1.8.8+1.0.9-sesl7+rev0",
+        "sesl.androidx.recyclerview:recyclerview" to "1.4.0+1.0.33-sesl7+rev5",
+        "sesl.androidx.coordinatorlayout:coordinatorlayout" to "1.3.0+1.0.0-sesl7+rev0",
+        "sesl.androidx.customview:customview" to "1.2.0-rc01+1.0.0-sesl7+rev0",
+        "sesl.androidx.drawerlayout:drawerlayout" to "1.2.0+1.0.0-sesl7+rev0",
+        "sesl.androidx.viewpager:viewpager" to "1.1.0-beta01+1.0.1-sesl7+rev0",
+        "sesl.androidx.viewpager2:viewpager2" to "1.1.0+1.0.4-sesl7+rev0",
+        "sesl.androidx.swiperefreshlayout:swiperefreshlayout" to "1.2.0-alpha01+1.0.1-sesl7+rev0",
+        "sesl.androidx.slidingpanelayout:slidingpanelayout" to "1.2.0+1.0.5-sesl7+rev1",
+        "sesl.androidx.preference:preference" to "1.2.1+1.0.12-sesl7+rev0",
+        "sesl.androidx.indexscroll:indexscroll" to "1.0.6+1.0.6-sesl7+rev3",
+        "sesl.androidx.picker:picker-basic" to "1.0.16+1.0.16-sesl7+rev0",
+        "sesl.androidx.picker:picker-color" to "1.0.19+1.0.19-sesl7+rev0",
+        "sesl.androidx.picker:picker-app" to "1.0.21+1.0.21-sesl7+rev3",
+    )
     resolutionStrategy.eachDependency {
         if (requested.group == "androidx.lifecycle") {
             useVersion("2.10.0")
             because("lifecycle 2.11.0 requires AGP 9.1.0; this project uses AGP 8.13.2")
+        }
+        sesl7["${requested.group}:${requested.name}"]?.let {
+            useVersion(it)
+            because("SESL8 modules require compileSdk 37 / AGP 9; this project uses compileSdk 36 / AGP 8.13.2")
         }
     }
     exclude("androidx.core", "core")
