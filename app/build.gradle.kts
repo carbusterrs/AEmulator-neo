@@ -173,8 +173,8 @@ dependencies {
     implementation("sesl.androidx.appcompat:appcompat:1.8.0+1.0.21-sesl8+rev2")
     implementation("sesl.com.google.android.material:material:1.12.0+1.0.32-sesl8+rev3")
     implementation("androidx.activity:activity-compose:1.11.0")
-    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.9.4")
-    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.9.4")
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.10.0")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.10.0")
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.material3:material3:1.5.0-alpha16")
     implementation("androidx.compose.material:material-icons-extended")
@@ -207,6 +207,17 @@ tasks.register<Copy>("copyReleaseApks") {
 
 // OneAEmu style, 2026-12-24: the SESL modules above carry the same classes as these official ones.
 configurations.all {
+    // OneAEmu style, 2026-12-24: the SESL core 1.19 module pulls lifecycle 2.11.0
+    // transitively, which requires Android Gradle plugin 9.1.0 or higher
+    // (checkDebugAarMetadata). This project builds with AGP 8.13.2, so pin every
+    // androidx.lifecycle artifact to 2.10.0, the last lifecycle release compatible
+    // with it, instead of migrating the whole build to AGP 9.
+    resolutionStrategy.eachDependency {
+        if (requested.group == "androidx.lifecycle") {
+            useVersion("2.10.0")
+            because("lifecycle 2.11.0 requires AGP 9.1.0; this project uses AGP 8.13.2")
+        }
+    }
     exclude("androidx.core", "core")
     exclude("androidx.core", "core-ktx")
     exclude("androidx.appcompat", "appcompat")
