@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="site/assets/logo-full.png" width="128" alt="AEmulator Neo logo"/>
+<img src="site/assets/logo-full.png" width="320" alt="AEmulator Neo logo"/>
 
 
 **A fork of [AEmulator Plus](https://github.com/somerandomusernam2/AEmulator-Plus) which is a fork of [AEmulator Sunset](https://github.com/drel4/AEmulator-Sunset) which is a fork of [AEmulator](https://github.com/uxazu/AEmulator) with mostly new customization and QoL features.
