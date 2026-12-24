@@ -1,6 +1,6 @@
 /* Minigames, 2026-12-24. GPL-3.0; see LICENSE and NOTICE.md.
  * Bugdroid pictures are the exact transparent PNGs supplied by the user,
- * shipped as assets/games/*.png. */
+ * shipped as PNG files under assets/games/. */
 package app.aemu.ui
 
 import android.content.Context
