@@ -20,17 +20,17 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonGroupDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ListItem
+import app.aemu.ui.sesl.DropdownMenu
+import app.aemu.ui.sesl.DropdownMenuItem
+import app.aemu.ui.sesl.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
+import app.aemu.ui.sesl.OutlinedTextField
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.material3.Slider
+import app.aemu.ui.sesl.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -82,7 +82,7 @@ import app.aemu.core.VmStorageLease
 import app.aemu.core.VmDataReset
 import app.aemu.core.ImageStore
 import app.aemu.core.ResolutionPreset
-import androidx.compose.material3.AlertDialog
+import app.aemu.ui.sesl.AlertDialog
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -454,7 +454,7 @@ internal fun Toggle(title: String, sub: String, on: Boolean, set: (Boolean) -> U
     ListItem(
         headlineContent = { Text(title) },
         supportingContent = { Text(sub) },
-        trailingContent = { Switch(checked = on, onCheckedChange = set) },
+        trailingContent = { if (LocalSeslHost.current) SeslSwitch(on, set) else Switch(checked = on, onCheckedChange = set) },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         modifier = Modifier.fillMaxWidth(),
     )

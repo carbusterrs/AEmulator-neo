@@ -164,7 +164,14 @@ android {
 dependencies {
     val bom = platform("androidx.compose:compose-bom:2025.11.00")
     implementation(bom)
-    implementation("androidx.core:core-ktx:1.17.0")
+    // OneAEmu style, 2026-12-24: SESL8 forks of the Jetpack / Material modules, as in OneAEmu
+    // (chemusqui1/AEmulator). They carry the same classes as the official core/appcompat/material
+    // modules, so those are excluded below; the SESL widgets are only inflated in the OneAEmu
+    // style (LocalSeslHost), Material 3 and Honeycomb keep their Compose components.
+    implementation("sesl.androidx.core:core:1.19.0+1.0.7-sesl8+rev1")
+    implementation("sesl.androidx.core:core-ktx:1.19.0+1.0.0-sesl8+rev0")
+    implementation("sesl.androidx.appcompat:appcompat:1.8.0+1.0.21-sesl8+rev2")
+    implementation("sesl.com.google.android.material:material:1.12.0+1.0.32-sesl8+rev3")
     implementation("androidx.activity:activity-compose:1.11.0")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.9.4")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.9.4")
@@ -196,4 +203,12 @@ tasks.register<Copy>("copyReleaseApks") {
         rename { "AEmulator-Neo-$v-io.carbusterrs.aeneo.apk" }
     }
     into(rootProject.layout.projectDirectory.dir("release-apks/$v"))
+}
+
+// OneAEmu style, 2026-12-24: the SESL modules above carry the same classes as these official ones.
+configurations.all {
+    exclude("androidx.core", "core")
+    exclude("androidx.core", "core-ktx")
+    exclude("androidx.appcompat", "appcompat")
+    exclude("com.google.android.material", "material")
 }
