@@ -176,6 +176,15 @@ dependencies {
     implementation("sesl.androidx.core:core-ktx:1.16.0+1.0.0-sesl7+rev0")
     implementation("sesl.androidx.appcompat:appcompat:1.7.1+1.0.47000-sesl7+rev2")
     implementation("sesl.com.google.android.material:material:1.12.0+1.0.39-sesl7+rev7")
+    // OneUITheme (parent of Theme.OneAEmu in themes.xml) lives in tribalfs oneui-design,
+    // not in the SESL modules themselves; without it aapt2 linking fails with
+    // "resource style/OneUITheme not found". OneUI 7 build to match the SESL7 line above.
+    implementation("io.github.tribalfs:oneui-design:0.7.12+oneui7") {
+        // its QR code scanner needs Google's closed ML Kit and CameraX; not used here
+        exclude("com.google.android.gms")
+        exclude("com.google.mlkit")
+        exclude("androidx.camera")
+    }
     implementation("androidx.activity:activity-compose:1.11.0")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.10.0")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.10.0")
