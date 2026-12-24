@@ -10,6 +10,7 @@ on:
 
 permissions:
   contents: read
+  packages: read
 
 jobs:
   build:
@@ -42,9 +43,17 @@ jobs:
           } > keystore.properties
 
       - name: Build signed APK
+        env:
+          GITHUB_ACTOR: ${{ github.actor }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           chmod +x gradlew
           ./gradlew :app:assembleDebug --stacktrace
+
+      - name: Remove signing material
+        if: always()
+        run: rm -f neo-release.jks keystore.properties
+          
 
       - name: Remove signing material
         if: always()
