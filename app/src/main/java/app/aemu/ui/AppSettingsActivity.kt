@@ -42,14 +42,14 @@ import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material.icons.rounded.List
-import androidx.compose.material3.AlertDialog
+import app.aemu.ui.sesl.AlertDialog
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeFlexibleTopAppBar
-import androidx.compose.material3.ListItem
+import app.aemu.ui.sesl.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
@@ -245,7 +245,7 @@ private fun AppSettings(onBack: () -> Unit, onRestyle: () -> Unit) {
                             headlineContent = { Text(stringResource(titleRes)) },
                             supportingContent = { Text(stringResource(subRes)) },
                             trailingContent = {
-                                RadioButton(selected = homeLayout == layout, onClick = null)
+                                StyleRadioButton(selected = homeLayout == layout, onClick = null)
                             },
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                             modifier = Modifier.fillMaxWidth()
@@ -395,7 +395,7 @@ Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement =
                             }.padding(vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            RadioButton(selected = tag == langTag, onClick = null, modifier = Modifier.padding(horizontal = 12.dp))
+                            StyleRadioButton(selected = tag == langTag, onClick = null, modifier = Modifier.padding(horizontal = 12.dp))
                             Text(name.ifEmpty { stringResource(R.string.as_lang_system) }, style = MaterialTheme.typography.bodyLarge)
                         }
                     }
@@ -437,6 +437,17 @@ private fun AboutCard() {
 
 @Composable
 private fun Section(title: String, subtitle: String? = null, content: @Composable () -> Unit) {
+    // OneAEmu style, 2026-12-24: OneAEmu's own list group (OneUiCompose.SeslGroup)
+    if (LocalSeslHost.current) {
+        SeslGroup(title) {
+            subtitle?.let {
+                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 16.dp, bottom = 8.dp))
+            }
+            content()
+        }
+        return
+    }
     Column {
         Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.padding(start = 8.dp, bottom = if (subtitle == null) 8.dp else 0.dp))

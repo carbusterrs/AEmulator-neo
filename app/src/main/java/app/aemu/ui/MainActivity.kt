@@ -30,7 +30,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.ListItem
+import app.aemu.ui.sesl.ListItem
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
@@ -58,7 +58,7 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Warning
-import androidx.compose.material3.AlertDialog
+import app.aemu.ui.sesl.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -71,7 +71,7 @@ import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
+import app.aemu.ui.sesl.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -575,7 +575,7 @@ private fun ContainerDialog(
                     Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).clickable { copy = !copy },
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Checkbox(copy, { copy = it })
+                    StyleCheckBox(copy, { copy = it })
                     Text(stringResource(R.string.container_copy_data), style = MaterialTheme.typography.bodyMedium)
                 }
 
@@ -586,7 +586,7 @@ private fun ContainerDialog(
                         },
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Checkbox(settings.native32, { settings = settings.copy(native32 = it) })
+                        StyleCheckBox(settings.native32, { settings = settings.copy(native32 = it) })
                         Column(Modifier.weight(1f)) {
                             Text(stringResource(R.string.vs_native32), style = MaterialTheme.typography.bodyMedium)
                             Text(stringResource(R.string.vs_native32_sub), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
