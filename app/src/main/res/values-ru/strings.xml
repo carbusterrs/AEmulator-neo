@@ -461,4 +461,15 @@
     <string name="thermal_invalid">Введите значение от -40 до 150.</string>
     <string name="thermal_apply">Применить</string>
     <string name="thermal_reset">По умолчанию</string>
+    <string name="vm_tabs_home">Главный экран (библиотека)</string>
+    <string name="vm_tabs_hide">Скрыть панель вкладок</string>
+    <string name="vm_tabs_show">Показать панель вкладок</string>
+    <string name="vm_tabs_running">Работает</string>
+    <string name="vm_tabs_booting">Запуск</string>
+    <string name="vm_tabs_paused">Пауза</string>
+    <string name="vm_tabs_close">Закрыть вкладку</string>
+    <string name="vm_tabs_close_title">Закрыть это устройство?</string>
+    <string name="vm_tabs_close_msg">Устройство будет выключено, а его вкладка закрыта.</string>
+    <string name="vm_tabs_paused_note">Одновременно работает только одно устройство. Устройства на паузе запускаются при открытии их вкладки.</string>
+    <string name="vm_tabs_limit">Достигнут лимит вкладок (4). Сначала закройте одну из вкладок.</string>
 </resources>

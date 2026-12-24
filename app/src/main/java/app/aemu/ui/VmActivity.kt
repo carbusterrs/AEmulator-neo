@@ -120,6 +120,9 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Minimize
 import androidx.compose.material.icons.rounded.PowerSettingsNew
@@ -206,6 +209,10 @@ class VmActivity : ComponentActivity() {
     private var guestH = 0
     private lateinit var box: FrameLayout
     private var state by mutableStateOf(GuestVm.State.STOPPED)
+    // VM tabs: opened devices; only the active one's guest runs (see VmTabs)
+    private val tabStore by lazy { VmTabStore(java.io.File(filesDir, "vm-tabs.tsv")) }
+    private var vmTabs by mutableStateOf<List<VmTab>>(emptyList())
+    private var tabBarVisible by mutableStateOf(true)
     /** the guest's notification LED and where the guest screen starts (the LED sits just above it) */
     private var led by mutableStateOf<app.aemu.core.Lights.Led?>(null)
     /** this system's setting "Notification light" (the settings sheet changes it while the system runs) */
@@ -293,6 +300,10 @@ class VmActivity : ComponentActivity() {
         val cur = VmHost.vm
         val stored = (if (id != null) ImageStore.get(this, id) else null) ?: cur?.img
         if (stored == null) { finish(); return }
+        if (!tabStore.open(VmTab(stored.id, stored.name))) {
+            toast(getString(R.string.vm_tabs_limit)); finish(); return
+        }
+        vmTabs = tabStore.load()
         try { app.aemu.core.VmStorageLease.forVm(filesDir).acquire() }
         catch (_: Exception) { toast(getString(R.string.vm_storage_busy)); finish(); return }
         val img = if (cur?.img?.id == stored.id) stored else app.aemu.importer.Analyzer.refresh(this, stored).let { it.effective(app.aemu.core.BinderProtocol.wants8(app.aemu.core.VmPaths(this, it.id))) }
@@ -594,6 +605,7 @@ class VmActivity : ComponentActivity() {
 
     private fun stopVm() {
         if (!endingVm.compareAndSet(false, true)) return
+        tabStore.close(vm.img.id)
         thread {
             runCatching { vm.stop() }
             VmHost.vm = null
@@ -1118,6 +1130,98 @@ class VmActivity : ComponentActivity() {
 
     // ------------------------------------------------------------------ интерфейс поверх экрана
 
+    private fun switchTab(id: String) {
+        if (id == vm.img.id) return
+        // The new activity stops the current guest (its tab stays, paused) and
+        // restarts the :vm process with the selected device.
+        VmActivity.start(this, id)
+    }
+
+    private fun closeTab(tab: VmTab) {
+        if (tab.id == vm.img.id) return // active tab closes via the confirm dialog
+        tabStore.close(tab.id)
+        vmTabs = tabStore.load()
+    }
+
+    @Composable
+    private fun VmTabBar(modifier: Modifier = Modifier) {
+        var confirmClose by remember { mutableStateOf<VmTab?>(null) }
+        if (!tabBarVisible) {
+            Surface(shape = RoundedCornerShape(bottomStart = 12.dp, bottomEnd = 12.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.85f),
+                modifier = modifier.statusBarsPadding().clickable { tabBarVisible = true }) {
+                Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = stringResource(R.string.vm_tabs_show),
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 2.dp).size(18.dp))
+            }
+            return
+        }
+        Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f),
+            modifier = modifier.fillMaxWidth()) {
+            Column(Modifier.statusBarsPadding()) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = {
+                        // home = library; the guest keeps running behind it
+                        startActivity(Intent(this@VmActivity, MainActivity::class.java)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP))
+                    }) {
+                        Icon(Icons.Rounded.Home, contentDescription = stringResource(R.string.vm_tabs_home))
+                    }
+                    Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        vmTabs.forEach { tab ->
+                            val active = tab.id == vm.img.id
+                            val stateText = when {
+                                active && state == GuestVm.State.RUNNING -> stringResource(R.string.vm_tabs_running)
+                                active -> stringResource(R.string.vm_tabs_booting)
+                                else -> stringResource(R.string.vm_tabs_paused)
+                            }
+                            Surface(shape = RoundedCornerShape(14.dp),
+                                color = if (active) MaterialTheme.colorScheme.primaryContainer
+                                    else MaterialTheme.colorScheme.surfaceContainerHighest,
+                                modifier = Modifier.clickable { switchTab(tab.id) }) {
+                                Row(Modifier.padding(start = 12.dp, end = 2.dp, top = 4.dp, bottom = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically) {
+                                    Column {
+                                        Text(tab.name, style = MaterialTheme.typography.labelLarge,
+                                            maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.widthIn(max = 140.dp))
+                                        Text(stateText, style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                    IconButton(onClick = { if (active) confirmClose = tab else closeTab(tab) },
+                                        modifier = Modifier.size(32.dp)) {
+                                        Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.vm_tabs_close),
+                                            modifier = Modifier.size(16.dp))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    IconButton(onClick = { tabBarVisible = false }) {
+                        Icon(Icons.Rounded.KeyboardArrowUp, contentDescription = stringResource(R.string.vm_tabs_hide))
+                    }
+                }
+                if (vmTabs.size > 1) {
+                    Text(stringResource(R.string.vm_tabs_paused_note),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 56.dp, end = 12.dp, bottom = 4.dp))
+                }
+            }
+        }
+        confirmClose?.let { tab ->
+            AlertDialog(onDismissRequest = { confirmClose = null },
+                title = { Text(stringResource(R.string.vm_tabs_close_title)) },
+                text = { Text(stringResource(R.string.vm_tabs_close_msg)) },
+                confirmButton = { Button(onClick = { confirmClose = null; stopVm() }) {
+                    Text(stringResource(R.string.vm_tabs_close)) } },
+                dismissButton = { OutlinedButton(onClick = { confirmClose = null }) {
+                    Text(stringResource(R.string.cancel)) } })
+        }
+    }
+
     @Composable
     private fun Overlay() {
         var menu by ::menuOpen
@@ -1149,6 +1253,7 @@ class VmActivity : ComponentActivity() {
         LaunchedEffect(state) { if (state == GuestVm.State.RUNNING || state == GuestVm.State.FAILED || state == GuestVm.State.STOPPED) cardOverride = null }
         val cardMinimized = cardOverride ?: (drawing && state == GuestVm.State.BOOTING)
         Box(Modifier.fillMaxSize()) {
+            if (!showLog) VmTabBar(Modifier.align(Alignment.TopCenter))
             led?.takeIf { it.lit && showLed }?.let { LedIndicator(it, Modifier.align(Alignment.TopCenter)) }
             if (!showLog) skinLayout?.keys?.forEach { (button, area) -> key(button, area) { SkinKeyZone(button, area) } }
             if (romNote.isNotBlank() && !vm.recoveryMode && !vm.lowPowerBoot && !showLog && !menu) {
