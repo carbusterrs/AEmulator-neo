@@ -39,6 +39,8 @@ AEmulator Neon boots a real Android 1.0–17 system image straight from a firmwa
 
 ## Credits
 
+[OneAEmu](https://github.com/chemusqui1/AEmulator) by chemusqui1 — the OneAEmu app style (One UI / SESL8 look) in Settings › Appearance › Style uses theme code copied from OneAEmu under GPL-3.0. Thank you!
+
 [HoloHCL](https://github.com/TheTechnoLegacy/HoloHCL) - I didn't actually used the theme, but I was inspired to add the Honeycomb theme by it, so I don't have do credit it, but it's great so i'll credit it anyways.
 
 ## License

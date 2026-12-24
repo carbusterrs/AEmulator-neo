@@ -273,15 +273,18 @@ private fun AppSettings(onBack: () -> Unit, onRestyle: () -> Unit) {
                     // the navigation bar style is now part of the VM screen theme (Original, Sunset, 2.x-5.x eras, own themes)
                     Text(stringResource(R.string.as_style), style = MaterialTheme.typography.labelLarge,
     modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp))
-// indeks = AppPrefs.STYLE_M3 (0) / STYLE_HONEYCOMB (1)
-val styleOptions = listOf(R.string.as_style_m3, R.string.as_style_honeycomb)
+// indeks = AppPrefs.STYLE_M3 (0) / STYLE_HONEYCOMB (1) / STYLE_ONEAEMU (2)
+val styleOptions = listOf(R.string.as_style_m3, R.string.as_style_honeycomb, R.string.as_style_oneaemu)
 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
     styleOptions.forEachIndexed { i, res ->
         ToggleButton(
             checked = uiStyle == i,
             onCheckedChange = { if (uiStyle != i) { uiStyle = i; AppPrefs.setUiStyle(ctx, i) } },
-            shapes = if (i == 0) ButtonGroupDefaults.connectedLeadingButtonShapes()
-                     else ButtonGroupDefaults.connectedTrailingButtonShapes(),
+            shapes = when (i) {
+                0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                styleOptions.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+            },
             modifier = Modifier.weight(1f).semantics { role = Role.RadioButton },
             contentPadding = PaddingValues(horizontal = 8.dp),
         ) {

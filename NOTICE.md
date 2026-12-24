@@ -130,3 +130,11 @@ publishing notices or hashes does not remedy missing required source.
   author or licence metadata (generator: THREE.GLTFExporter); it is not
   covered by the project's GPL-3.0 licence. See the `credit` field in
   `app/src/main/models3d/models.json`.
+- **2026-12-24**: OneAEmu app style. The One UI (SESL8) theme code in
+  `app/src/main/java/app/aemu/ui/Theme.kt` (Samsung blue `0xFF387AFF`, SESL
+  neutral grays, 26 dp card/dialog shapes) is copied from
+  [OneAEmu](https://github.com/chemusqui1/AEmulator) by chemusqui1, licensed
+  GPL-3.0, and adapted as the third choice in Settings › Appearance › Style
+  (next to Material 3 Expressive and Honeycomb). The SESL widget libraries
+  OneAEmu builds its screens on are not taken: they replace the Jetpack /
+  Material modules app-wide and cannot be switched per style.
