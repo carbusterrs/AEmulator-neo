@@ -261,4 +261,18 @@ configurations.all {
     exclude("androidx.core", "core-ktx")
     exclude("androidx.appcompat", "appcompat")
     exclude("com.google.android.material", "material")
+    // oneui-design pulls official androidx.navigation transitively, which in turn pulls
+    // the official fragment/drawerlayout/customview/... modules. Those carry the same
+    // classes as their SESL7 counterparts pinned above, so exclude the official ones
+    // too (as upstream tribalfs/oneui-design does) or the build fails on duplicate classes.
+    exclude("androidx.customview", "customview")
+    exclude("androidx.coordinatorlayout", "coordinatorlayout")
+    exclude("androidx.drawerlayout", "drawerlayout")
+    exclude("androidx.viewpager2", "viewpager2")
+    exclude("androidx.viewpager", "viewpager")
+    exclude("androidx.fragment", "fragment")
+    exclude("androidx.preference", "preference")
+    exclude("androidx.recyclerview", "recyclerview")
+    exclude("androidx.slidingpanelayout", "slidingpanelayout")
+    exclude("androidx.swiperefreshlayout", "swiperefreshlayout")
 }
