@@ -572,4 +572,21 @@
     <string name="ar_hint_searching">Move the phone slowly so the desk surface can be found…</string>
     <string name="ar_hint_place">Tap the desk to place the phone on its stand.</string>
     <string name="ar_hint_placed">Drag to move, twist with two fingers to rotate, pinch to resize. Tap the screen to touch the guest.</string>
+    <string name="vs_cat_network">Network</string>
+    <string name="vs_cat_hardware">Hardware & sensors</string>
+    <string name="vs_cat_system">System</string>
+    <string name="vs_cat_data">Data</string>
+    <string name="vs_cat_back">Back to categories</string>
+    <string name="vs_search_hint">Search device settings</string>
+    <string name="vs_search_no_results">No settings match your search.</string>
+    <string name="vs_cat_screen_desc">Resolution, size and density</string>
+    <string name="vs_cat_performance_desc">GPU, RAM and engine options</string>
+    <string name="vs_cat_network_desc">Proxy, Time Capsule and Wi-Fi</string>
+    <string name="vs_cat_hardware_desc">Vibration, battery, sensors, camera</string>
+    <string name="vs_cat_system_desc">Setup wizard and system tweaks</string>
+    <string name="vs_cat_radio_desc">Modem, IMEI and SIM card</string>
+    <string name="vs_cat_identity_desc">Serial number, kernel and baseband</string>
+    <string name="vs_cat_advanced_desc">Recovery, OTA and qemu options</string>
+    <string name="vs_cat_controls_desc">Navigation bar and touch</string>
+    <string name="vs_cat_data_desc">Export, import and reset</string>
 </resources>

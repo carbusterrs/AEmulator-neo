@@ -32,6 +32,21 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.Build
+import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.PhoneAndroid
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.SignalCellularAlt
+import androidx.compose.material.icons.rounded.TouchApp
+import androidx.compose.material.icons.rounded.Wifi
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.foundation.clickable
 import androidx.compose.material3.TextButton
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.focus.onFocusChanged
@@ -95,11 +110,54 @@ fun SettingsSheet(img: GuestImage, onDismiss: () -> Unit, onSave: (VmSettings) -
     var resetMessage by remember { mutableStateOf<String?>(null) }
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(onDismissRequest = { if (!resetting) onDismiss() }, sheetState = state) {
+        var category by remember { mutableStateOf<DeviceSettingsCategory?>(null) }
+        var query by remember { mutableStateOf("") }
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).navigationBarsPadding()) {
-            Text(stringResource(R.string.settings), style = MaterialTheme.typography.headlineSmall)
-            Text(img.name, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.height(16.dp))
-
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (category != null) IconButton(onClick = { category = null }) {
+                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.vs_cat_back))
+                }
+                Column {
+                    Text(stringResource(R.string.settings), style = MaterialTheme.typography.headlineSmall)
+                    Text(img.name, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            OutlinedTextField(
+                value = query, onValueChange = { query = it }, singleLine = true,
+                leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+                placeholder = { Text(stringResource(R.string.vs_search_hint)) },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(12.dp))
+            if (query.isNotBlank()) {
+                val entries = deviceSettingsEntries()
+                val ctx2 = LocalContext.current
+                val results = SettingsSearch.filter(entries, query) { ctx2.getString(it.titleRes) }
+                if (results.isEmpty()) {
+                    Text(stringResource(R.string.vs_search_no_results), style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 12.dp))
+                } else results.forEach { entry ->
+                    ListItem(
+                        headlineContent = { Text(stringResource(entry.titleRes)) },
+                        supportingContent = { Text(stringResource(categoryTitleRes(entry.category))) },
+                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                        modifier = Modifier.fillMaxWidth().clickable { category = entry.category; query = "" },
+                    )
+                }
+            } else if (category == null) {
+                DeviceSettingsCategory.entries.forEach { cat ->
+                    ListItem(
+                        leadingContent = { Icon(categoryIcon(cat), contentDescription = null) },
+                        headlineContent = { Text(stringResource(categoryTitleRes(cat))) },
+                        supportingContent = { Text(stringResource(categoryDescRes(cat))) },
+                        trailingContent = { Text("›") },
+                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                        modifier = Modifier.fillMaxWidth().clickable { category = cat },
+                    )
+                }
+            }
+            if (query.isBlank() && category == DeviceSettingsCategory.SCREEN) {
             Text(stringResource(R.string.vs_screen), style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(8.dp))
             if (s.legacyEngine && img.api < 14) {
@@ -137,8 +195,8 @@ fun SettingsSheet(img: GuestImage, onDismiss: () -> Unit, onSave: (VmSettings) -
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 6.dp))
             }
-            Spacer(Modifier.height(16.dp))
-
+            }
+            if (query.isBlank() && category == DeviceSettingsCategory.PERFORMANCE) {
             Text(stringResource(R.string.vs_perf), style = MaterialTheme.typography.titleMedium)
             Toggle(stringResource(R.string.vs_gpu), stringResource(R.string.vs_gpu_sub), s.gpu) { s = s.copy(gpu = it) }
             if (img.api >= 14) Toggle(stringResource(R.string.vs_hwui), stringResource(R.string.vs_hwui_sub), s.hwui) { s = s.copy(hwui = it) }
@@ -170,25 +228,42 @@ fun SettingsSheet(img: GuestImage, onDismiss: () -> Unit, onSave: (VmSettings) -
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent),
             )
             Toggle(stringResource(R.string.vs_lowram), stringResource(R.string.vs_lowram_sub), s.lowRam) { s = s.copy(lowRam = it) }
+            }
+            if (query.isBlank() && category == DeviceSettingsCategory.NETWORK) {
+            Text(stringResource(R.string.vs_cat_network), style = MaterialTheme.typography.titleMedium)
             Toggle(stringResource(R.string.vs_proxy), stringResource(R.string.vs_proxy_sub), s.netProxy) { s = s.copy(netProxy = it) }
             Toggle(stringResource(R.string.vs_time_capsule), stringResource(R.string.vs_time_capsule_sub), s.timeCapsule) { s = s.copy(timeCapsule = it) }
             if (s.timeCapsule) TimeCapsuleDateField(s.timeCapsuleDate) { s = s.copy(timeCapsuleDate = it) }
+            }
+            if (query.isBlank() && category == DeviceSettingsCategory.HARDWARE) {
+            Text(stringResource(R.string.vs_cat_hardware), style = MaterialTheme.typography.titleMedium)
             Toggle(stringResource(R.string.vs_vibration), stringResource(R.string.vs_vibration_sub), s.vibration) { s = s.copy(vibration = it) }
             Toggle(stringResource(R.string.vs_host_battery), stringResource(R.string.vs_host_battery_sub), s.hostBattery) { s = s.copy(hostBattery = it) }
             if (img.api in 9..25) Toggle(stringResource(R.string.vs_no_sensors), stringResource(R.string.vs_no_sensors_sub), img.sensorsOff(s)) { s = s.copy(disableSensors = it) }
             if (img.api in 9..25 && !img.sensorsOff(s)) Toggle(stringResource(R.string.vs_motion), stringResource(R.string.vs_motion_sub), s.motionSensors) { s = s.copy(motionSensors = it) }
             if (img.api in 9..25 && !img.sensorsOff(s) && s.motionSensors) GyroLockPicker(s.gyroLock) { s = s.copy(gyroLock = it) }
+            }
+            if (query.isBlank() && category == DeviceSettingsCategory.SYSTEM) {
+            Text(stringResource(R.string.vs_cat_system), style = MaterialTheme.typography.titleMedium)
             if (img.api >= 16) Toggle(stringResource(R.string.vs_skip_setup), stringResource(R.string.vs_skip_setup_sub), s.skipSetupWizard) { s = s.copy(skipSetupWizard = it) }
             if (img.api in 9..25) Toggle(stringResource(R.string.vs_disable_google), stringResource(R.string.vs_disable_google_sub), s.disableGoogleApps) { s = s.copy(disableGoogleApps = it) }
+            }
+            if (query.isBlank() && category == DeviceSettingsCategory.HARDWARE) {
             if (img.api in 9..25) {
                 Toggle(stringResource(R.string.vs_bluetooth), stringResource(R.string.vs_bluetooth_sub), s.bluetooth) { s = s.copy(bluetooth = it) }
             }
+            }
+            if (query.isBlank() && category == DeviceSettingsCategory.SYSTEM) {
             if (img.api >= 26) Toggle(stringResource(R.string.vs_sf_tombstone), stringResource(R.string.vs_sf_tombstone_sub), s.sfTombstone) { s = s.copy(sfTombstone = it) }
             if (img.api >= 34) Toggle(stringResource(R.string.vs_no_watchdog), stringResource(R.string.vs_no_watchdog_sub), s.disableWatchdog) { s = s.copy(disableWatchdog = it) }
+            }
+            if (query.isBlank() && category == DeviceSettingsCategory.NETWORK) {
             if (WifiEmu.supported(img.engine, img.api, false, false)) {
                 Toggle(stringResource(R.string.vs_wifi), stringResource(R.string.vs_wifi_sub), s.wifi) { s = s.copy(wifi = it) }
                 if (s.wifi) WifiFields(s) { s = it }
             }
+            }
+            if (query.isBlank() && category == DeviceSettingsCategory.HARDWARE) {
             if (img.api in 14..25) {
                 Toggle(stringResource(R.string.vs_camera), stringResource(R.string.vs_camera_sub), s.camera) { s = s.copy(camera = it) }
             }
@@ -196,7 +271,8 @@ fun SettingsSheet(img: GuestImage, onDismiss: () -> Unit, onSave: (VmSettings) -
                 Toggle(stringResource(R.string.vs_microphone), stringResource(R.string.vs_microphone_sub), s.microphone) { s = s.copy(microphone = it) }
             }
 
-            Spacer(Modifier.height(8.dp))
+            }
+            if (query.isBlank() && category == DeviceSettingsCategory.RADIO) {
             Text(stringResource(R.string.vs_radio_title), style = MaterialTheme.typography.titleMedium)
             Toggle(stringResource(R.string.vs_radio), stringResource(R.string.vs_radio_sub), s.radio) { s = s.copy(radio = it) }
             if (s.radio) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
@@ -209,7 +285,8 @@ fun SettingsSheet(img: GuestImage, onDismiss: () -> Unit, onSave: (VmSettings) -
             if (s.radio) NetworkTypePicker(s.networkType, img.api, cdmaOn, cdmaOn && fwLteOnCdma) { s = s.copy(networkType = it) }
             if (s.radio) SimSection(img, s) { s = it }
 
-            Spacer(Modifier.height(8.dp))
+            }
+            if (query.isBlank() && category == DeviceSettingsCategory.IDENTITY) {
             Text(stringResource(R.string.vs_device_id), style = MaterialTheme.typography.titleMedium)
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
                 OutlinedTextField(value = s.serial, onValueChange = { v -> s = s.copy(serial = VmSettings.cleanSerial(v)) },
@@ -262,7 +339,8 @@ fun SettingsSheet(img: GuestImage, onDismiss: () -> Unit, onSave: (VmSettings) -
                 supportingText = { Text(stringResource(R.string.vs_baseband_sub)) }, singleLine = true,
                 modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
 
-            Spacer(Modifier.height(8.dp))
+            }
+            if (query.isBlank() && category == DeviceSettingsCategory.ADVANCED) {
             Text(stringResource(R.string.vs_advanced), style = MaterialTheme.typography.titleMedium)
             OutlinedTextField(value = s.qemuArgs, onValueChange = { s = s.copy(qemuArgs = it) },
                 label = { Text(stringResource(R.string.vs_qemu_args)) }, supportingText = { Text(stringResource(R.string.vs_qemu_args_sub)) },
@@ -281,7 +359,8 @@ fun SettingsSheet(img: GuestImage, onDismiss: () -> Unit, onSave: (VmSettings) -
             Spacer(Modifier.height(8.dp))
             OtaSection(img, resetting) { resetting = it }
 
-            Spacer(Modifier.height(8.dp))
+            }
+            if (query.isBlank() && category == DeviceSettingsCategory.CONTROLS) {
             Text(stringResource(R.string.vs_controls), style = MaterialTheme.typography.titleMedium)
             Toggle(stringResource(R.string.vs_nav), stringResource(R.string.vs_nav_sub), s.showNavBar) { s = s.copy(showNavBar = it) }
             Toggle(stringResource(R.string.vs_hide_menu), stringResource(R.string.vs_hide_menu_sub), s.hideMenuButton) { s = s.copy(hideMenuButton = it) }
@@ -290,13 +369,17 @@ fun SettingsSheet(img: GuestImage, onDismiss: () -> Unit, onSave: (VmSettings) -
             Toggle(stringResource(R.string.as_led), stringResource(R.string.as_led_sub), s.showLed) { s = s.copy(showLed = it) }
             Toggle(stringResource(R.string.vs_single), stringResource(R.string.vs_single_sub), s.mtMode == 4) { s = s.copy(mtMode = if (it) 4 else 0) }
 
-            Spacer(Modifier.height(16.dp))
+            }
+            if (query.isBlank() && category == DeviceSettingsCategory.DATA) {
+            Text(stringResource(R.string.vs_cat_data), style = MaterialTheme.typography.titleMedium)
             VmExportSection(img, s, resetting) { resetting = it }
             VmImportSection(img, resetting, { resetting = it }) { s = it }
             TextButton(enabled = !resetting, onClick = { resetConfirm = true }, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.vm_reset_data), color = MaterialTheme.colorScheme.error)
             }
             resetMessage?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+            }
+            Spacer(Modifier.height(16.dp))
             val wifiOk = !s.wifi || (WifiEmu.cleanSsid(s.wifiSsid).isNotEmpty() && WifiEmu.passwordValid(s.wifiPassword))
             Button(enabled = !resetting && wifiOk, onClick = { onSave(s) }, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text(stringResource(R.string.save)) }
             Spacer(Modifier.height(16.dp))
@@ -375,6 +458,46 @@ internal fun Toggle(title: String, sub: String, on: Boolean, set: (Boolean) -> U
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         modifier = Modifier.fillMaxWidth(),
     )
+}
+
+
+private fun categoryTitleRes(cat: DeviceSettingsCategory): Int = when (cat) {
+    DeviceSettingsCategory.SCREEN -> R.string.vs_screen
+    DeviceSettingsCategory.PERFORMANCE -> R.string.vs_perf
+    DeviceSettingsCategory.NETWORK -> R.string.vs_cat_network
+    DeviceSettingsCategory.HARDWARE -> R.string.vs_cat_hardware
+    DeviceSettingsCategory.SYSTEM -> R.string.vs_cat_system
+    DeviceSettingsCategory.RADIO -> R.string.vs_radio_title
+    DeviceSettingsCategory.IDENTITY -> R.string.vs_device_id
+    DeviceSettingsCategory.ADVANCED -> R.string.vs_advanced
+    DeviceSettingsCategory.CONTROLS -> R.string.vs_controls
+    DeviceSettingsCategory.DATA -> R.string.vs_cat_data
+}
+
+private fun categoryDescRes(cat: DeviceSettingsCategory): Int = when (cat) {
+    DeviceSettingsCategory.SCREEN -> R.string.vs_cat_screen_desc
+    DeviceSettingsCategory.PERFORMANCE -> R.string.vs_cat_performance_desc
+    DeviceSettingsCategory.NETWORK -> R.string.vs_cat_network_desc
+    DeviceSettingsCategory.HARDWARE -> R.string.vs_cat_hardware_desc
+    DeviceSettingsCategory.SYSTEM -> R.string.vs_cat_system_desc
+    DeviceSettingsCategory.RADIO -> R.string.vs_cat_radio_desc
+    DeviceSettingsCategory.IDENTITY -> R.string.vs_cat_identity_desc
+    DeviceSettingsCategory.ADVANCED -> R.string.vs_cat_advanced_desc
+    DeviceSettingsCategory.CONTROLS -> R.string.vs_cat_controls_desc
+    DeviceSettingsCategory.DATA -> R.string.vs_cat_data_desc
+}
+
+private fun categoryIcon(cat: DeviceSettingsCategory) = when (cat) {
+    DeviceSettingsCategory.SCREEN -> Icons.Rounded.PhoneAndroid
+    DeviceSettingsCategory.PERFORMANCE -> Icons.Rounded.Bolt
+    DeviceSettingsCategory.NETWORK -> Icons.Rounded.Wifi
+    DeviceSettingsCategory.HARDWARE -> Icons.Rounded.Build
+    DeviceSettingsCategory.SYSTEM -> Icons.Rounded.Settings
+    DeviceSettingsCategory.RADIO -> Icons.Rounded.SignalCellularAlt
+    DeviceSettingsCategory.IDENTITY -> Icons.Rounded.Lock
+    DeviceSettingsCategory.ADVANCED -> Icons.Rounded.Build
+    DeviceSettingsCategory.CONTROLS -> Icons.Rounded.TouchApp
+    DeviceSettingsCategory.DATA -> Icons.Rounded.Folder
 }
 
 /** Name and optional password of the emulated Wi-Fi network (blank password = open network). */
