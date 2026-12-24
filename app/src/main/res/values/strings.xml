@@ -573,7 +573,7 @@
     <string name="ar_hint_place">Tap the desk to place the phone on its stand.</string>
     <string name="ar_hint_placed">Drag to move, twist with two fingers to rotate, pinch to resize. Tap the screen to touch the guest.</string>
     <string name="vs_cat_network">Network</string>
-    <string name="vs_cat_hardware">Hardware & sensors</string>
+    <string name="vs_cat_hardware">Hardware &amp; sensors</string>
     <string name="vs_cat_system">System</string>
     <string name="vs_cat_data">Data</string>
     <string name="vs_cat_back">Back to categories</string>
@@ -589,4 +589,15 @@
     <string name="vs_cat_advanced_desc">Recovery, OTA and qemu options</string>
     <string name="vs_cat_controls_desc">Navigation bar and touch</string>
     <string name="vs_cat_data_desc">Export, import and reset</string>
+    <string name="vm_tabs_home">Home (library)</string>
+    <string name="vm_tabs_hide">Hide tab bar</string>
+    <string name="vm_tabs_show">Show tab bar</string>
+    <string name="vm_tabs_running">Running</string>
+    <string name="vm_tabs_booting">Starting</string>
+    <string name="vm_tabs_paused">Paused</string>
+    <string name="vm_tabs_close">Close tab</string>
+    <string name="vm_tabs_close_title">Close this device?</string>
+    <string name="vm_tabs_close_msg">The device will be shut down and its tab closed.</string>
+    <string name="vm_tabs_paused_note">Only one device runs at a time. Paused devices start again when you open their tab.</string>
+    <string name="vm_tabs_limit">Tab limit reached (4). Close a tab first.</string>
 </resources>
