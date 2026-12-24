@@ -38,6 +38,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.rounded.BatteryStd
+import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material.icons.rounded.Cast
 import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material.icons.rounded.InstallMobile
@@ -1640,6 +1641,13 @@ class VmActivity : ComponentActivity() {
                     Spacer(Modifier.height(8.dp))
                     Text(logLines.lastOrNull()?.substringAfter(' ') ?: "", style = Mono, maxLines = 2,
                         overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    // Minigames while waiting for the boot; they close themselves once Android is up.
+                    Spacer(Modifier.height(14.dp))
+                    FilledTonalButton(onClick = { GamesActivity.start(this@VmActivity, fromBoot = true) }) {
+                        Icon(Icons.Rounded.SportsEsports, null)
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(R.string.games_title))
+                    }
                 }
             }
         }
